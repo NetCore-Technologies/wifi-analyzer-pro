@@ -273,98 +273,265 @@ function Toast({ toasts, dismiss }) {
   );
 }
 
-function DashboardPanel({ networks: netsProp, devices: devsProp, diag, alertsProp = [], isLive = false }) {
-  const nets=Array.isArray(netsProp)?netsProp:NETWORKS;
-  const devs=Array.isArray(devsProp)?devsProp:DEVICES;
-  const measuredNetworks=nets.filter(network=>network.rssi!=null&&Number.isFinite(Number(network.rssi)));
-  const best=measuredNetworks.length?[...measuredNetworks].sort((a,b)=>Number(b.rssi)-Number(a.rssi))[0]:null;
-  const onlineCount=devs.filter(device=>device.online===true).length;
-  const offlineCount=devs.filter(device=>device.online===false).length;
-  const unknownStatusCount=devs.length-onlineCount-offlineCount;
-  const channelCountMap=nets.reduce((counts,network)=>{
-    const channel=Number(network.ch);
-    if(!Number.isInteger(channel)||channel<=0)return counts;
-    const label=`${network.band||"Unknown"} · ${channel}`;
-    counts[label]=(counts[label]||0)+1;
-    return counts;
-  },{});
-  const channelCounts=Object.entries(channelCountMap).map(([label,count])=>({label,count}));
+function DashboardPanel({ networks: netsProp, devices: devsProp, diag, alertsProp = [], isLive = false, onNavigate, onScan, lastUpdated }) {
+  const [activeBand, setActiveBand] = useState("all");
+  const nets = Array.isArray(netsProp) ? netsProp : NETWORKS;
+  const devs = Array.isArray(devsProp) ? devsProp : DEVICES;
+  const liveNets = Array.isArray(netsProp) ? netsProp : [];
+  const onlineCount = devs.filter(device => device.online === true).length;
+  const offlineCount = devs.filter(device => device.online === false).length;
+  const knownDeviceCount = onlineCount + offlineCount;
+  const measured = liveNets.filter(network => network.rssi != null && Number.isFinite(Number(network.rssi)));
+  const meanRssi = measured.length ? Math.round(measured.reduce((sum, network) => sum + Number(network.rssi), 0) / measured.length) : null;
+  const strongest = measured.length ? [...measured].sort((a, b) => Number(b.rssi) - Number(a.rssi))[0] : null;
+  const weakest = measured.length ? [...measured].sort((a, b) => Number(a.rssi) - Number(b.rssi))[0] : null;
+  const bandOrder = ["2.4GHz", "5GHz", "6GHz"];
+  const bandColours = { "2.4GHz": C.cyan, "5GHz": C.green, "6GHz": C.purple, Unknown: C.muted };
+  const bandData = bandOrder.map(band => {
+    const records = liveNets.filter(network => network.band === band);
+    const valid = records.filter(network => network.rssi != null && Number.isFinite(Number(network.rssi)));
+    return {
+      band,
+      short: band.replace("GHz", ""),
+      count: records.length,
+      measured: valid.length,
+      mean: valid.length ? Math.round(valid.reduce((sum, network) => sum + Number(network.rssi), 0) / valid.length) : null,
+      colour: bandColours[band],
+    };
+  });
+  const knownBands = bandOrder.reduce((sum, band) => sum + bandData.find(item => item.band === band).count, 0);
+  const securityData = [
+    { label: "WPA3", count: liveNets.filter(network => /wpa3/i.test(String(network.security || network.sec || ""))).length, colour: C.green },
+    { label: "WPA2", count: liveNets.filter(network => /wpa2/i.test(String(network.security || network.sec || ""))).length, colour: C.cyan },
+    { label: "Open / other", count: liveNets.filter(network => !/wpa[23]/i.test(String(network.security || network.sec || ""))).length, colour: C.yellow },
+  ];
+  const shownNetworks = liveNets
+    .filter(network => activeBand === "all" || network.band === activeBand)
+    .sort((a, b) => {
+      const left = a.rssi == null ? -Infinity : Number(a.rssi);
+      const right = b.rssi == null ? -Infinity : Number(b.rssi);
+      return right - left;
+    })
+    .slice(0, 8);
+  const flowHeight = Math.max(270, shownNetworks.length * 43 + 30);
+  const latency = diag?.latency_ms == null ? null : Number(diag.latency_ms);
+  const loss = diag?.packet_loss_pct == null ? null : Number(diag.packet_loss_pct);
+  const validLatency = Number.isFinite(latency) && latency >= 0 ? latency : null;
+  const validLoss = Number.isFinite(loss) && loss >= 0 ? loss : null;
+  const formatDbm = value => value == null ? "—" : `${value} dBm`;
+  const updateLabel = lastUpdated ? new Date(lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "Awaiting first scan";
+  const navigate = target => onNavigate?.(target);
+
   return (
-    <div style={{...s.col,gap:14}}>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
-         <Stat label={isLive?"Networks Found":"Demo Networks"} value={nets.length} sub={isLive?(nets.some(n=>n.rogue===true)?`${nets.filter(n=>n.rogue===true).length} scanner candidate flag(s)`:"No scanner flags supplied"):"Illustrative fixture records · no local Wi-Fi scan performed"} col={C.cyan} Icon={Wifi} delay={1}/>
-         <Stat label={isLive?"Strongest RSSI":"Demo RSSI"} value={best?`${Number(best.rssi)} dBm`:"—"} sub={best?(isLive?`${best.ssid||best.bssid} · ${best.band}`:"Illustrative value · not measured on this host"):"No valid RSSI value in the current view"} col={C.green} Icon={Signal} delay={2}/>
-        <Stat label="Packet Loss" value={diag?.packet_loss_pct==null?"—":`${diag.packet_loss_pct}%`} sub={diag?.latency_ms==null?"No latency result":`Latency: ${diag.latency_ms} ms`} col={diag?.packet_loss_pct===0?C.green:C.yellow} Icon={Zap} delay={3}/>
-         <Stat label={isLive?"Device Status":"Demo Device Status"} value={isLive?`${onlineCount} reported online`:"Demo fixtures"} sub={isLive?`${offlineCount} reported offline · ${unknownStatusCount} status unknown`:"Illustrative online/offline states · not live client inventory"} col={C.yellow} Icon={Smartphone} delay={4}/>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"1.4fr 1fr",gap:10}}>
-        <div className="hover-card anim-fade-d2" style={s.card}>
-          <SHdr title={isLive?"Signal strength by observed BSS":"Signal chart preview"} sub={isLive?`${measuredNetworks.length} measured RSSI observations in current scan`:"Illustrative demo values; not live measurements"}/>
-          <ResponsiveContainer width="100%" height={150}>
-            <AreaChart data={measuredNetworks.map((network,index)=>({t:network.ssid||network.bssid||`BSS ${index+1}`,rssi:Number(network.rssi)}))} margin={{top:4,right:4,bottom:0,left:-20}}>
-              <defs>
-                <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%"  stopColor={C.cyan}   stopOpacity={0.35}/>
-                  <stop offset="95%" stopColor={C.cyan}   stopOpacity={0}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke={C.border} vertical={false}/>
-              <XAxis dataKey="t" hide/>
-              <YAxis domain={[-127,0]} tick={{fontSize:9,fill:C.muted}}/>
-              <Tooltip contentStyle={{background:C.card2,border:`1px solid ${C.border}`,borderRadius:6,fontSize:11}}
-                formatter={v=>[v.toFixed(1)+" dBm","RSSI"]}/>
-              <Area type="monotone" dataKey="rssi" stroke={C.cyan} strokeWidth={2} fill="url(#gC)" dot={false} animationDuration={600}/>
-            </AreaChart>
-          </ResponsiveContainer>
+    <div className="wa-observability-dashboard">
+      <div className="wa-dashboard-toolbar">
+        <div className="wa-dashboard-context">
+          <span className="wa-context-icon"><Wifi size={15}/></span>
+          <div><strong>Wireless environment</strong><span>{isLive ? "Live adapter observations" : "Preview environment · no live scan connected"}</span></div>
+          <span className={"wa-dashboard-source "+(isLive ? "is-live" : "is-demo")}><i/>{isLive ? "LIVE SCAN" : "DEMO PREVIEW"}</span>
         </div>
-        <div className="hover-card anim-fade-d3" style={s.card}>
-          <SHdr title="Observed Alerts" right={<Tag text={`${alertsProp.length} ACTIVE`} col={C.yellow}/>}/>
-          <div style={{...s.col,gap:7}}>
-            {alertsProp.slice(0,4).map((a,i)=>{
-              const col={danger:C.red,warning:C.yellow,success:C.green,info:C.cyan}[a.type];
-              const I={danger:XCircle,warning:AlertTriangle,success:CheckCircle,info:Info}[a.type];
-              return (
-                <div key={i} style={{...s.row,gap:8,padding:"7px 9px",background:col+"11",
-                  borderRadius:6,borderLeft:`2px solid ${col}`}}>
-                  <I size={11} color={col} style={{flexShrink:0}}/>
-                  <span style={{fontSize:11,color:C.textSec,lineHeight:1.35}}>{a.msg}</span>
-                </div>
-              );
-            })}
-          </div>
+        <div className="wa-dashboard-toolbar-actions">
+          <span className="wa-dashboard-updated"><Activity size={12}/>{updateLabel}</span>
+          <button type="button" className="wa-dashboard-quiet-action" onClick={() => navigate("wireless")}><Layers size={13}/> All networks</button>
+          <button type="button" className="wa-dashboard-primary-action" onClick={onScan}><RefreshCw size={13}/> Run scan</button>
         </div>
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:10}}>
-        <div className="hover-card anim-fade-d3" style={s.card}>
-           <SHdr title="Nearby Networks" sub={isLive?`${nets.length} BSS records in the current live scan`:`${nets.length} illustrative demo records · not nearby observations`}/>
-          {(netsProp||NETWORKS).slice(0,4).map((n,i)=>(
-            <div key={i} style={{...s.bet,padding:"7px 0",borderBottom:i<3?`1px solid ${C.border}44`:"none"}}>
-              <div style={{...s.row,gap:7}}>
-                {n.rogue&&<AlertTriangle size={11} color={C.red}/>}
-                <span style={{fontSize:12,color:C.text,fontWeight:500}}>{n.ssid}</span>
-                <Tag text={n.band} col={n.band==="6GHz"?C.purple:n.band==="5GHz"?C.cyan:C.yellow}/>
+
+      <div className="wa-observe-kpis">
+        <div className="wa-observe-kpi kpi-coral">
+          <div className="wa-kpi-heading"><span>OBSERVED ACCESS POINTS</span><span className="wa-kpi-icon"><Wifi size={15}/></span></div>
+          <strong>{isLive ? liveNets.length : "—"}</strong>
+          <div className="wa-kpi-foot"><span>{isLive ? `${measured.length} with measured signal` : "Connect a live scanner"}</span><span className="wa-kpi-symbol">↗</span></div>
+          <div className="wa-kpi-spark spark-coral"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+        </div>
+        <div className="wa-observe-kpi kpi-mint">
+          <div className="wa-kpi-heading"><span>AVERAGE SIGNAL</span><span className="wa-kpi-icon"><Signal size={15}/></span></div>
+          <strong>{formatDbm(isLive ? meanRssi : null)}</strong>
+          <div className="wa-kpi-foot"><span>{strongest ? `Best: ${strongest.ssid || strongest.bssid || "Access point"}` : "No RSSI samples yet"}</span><span className="wa-kpi-symbol">⌁</span></div>
+          <div className="wa-kpi-spark spark-mint"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+        </div>
+        <div className="wa-observe-kpi kpi-violet">
+          <div className="wa-kpi-heading"><span>CONNECTED DEVICES</span><span className="wa-kpi-icon"><Smartphone size={15}/></span></div>
+          <strong>{isLive ? onlineCount : "—"}</strong>
+          <div className="wa-kpi-foot"><span>{isLive ? `${offlineCount} offline · ${devs.length - knownDeviceCount} unknown` : "Device discovery unavailable"}</span><span className="wa-kpi-symbol">⌁</span></div>
+          <div className="wa-kpi-spark spark-violet"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+        </div>
+        <div className="wa-observe-kpi kpi-amber">
+          <div className="wa-kpi-heading"><span>GATEWAY LATENCY</span><span className="wa-kpi-icon"><Zap size={15}/></span></div>
+          <strong>{validLatency == null ? "—" : `${validLatency.toFixed(0)}<small>ms</small>`}</strong>
+          <div className="wa-kpi-foot"><span>{validLoss == null ? "Packet loss not reported" : `${validLoss}% measured packet loss`}</span><span className="wa-kpi-symbol">⌁</span></div>
+          <div className="wa-kpi-spark spark-amber"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+        </div>
+      </div>
+
+      <div className="wa-observe-grid">
+        <section className="wa-observe-main-column">
+          <div className="wa-surface wa-flow-panel">
+            <div className="wa-surface-header">
+              <div className="wa-surface-title">
+                <span className="wa-surface-icon coral"><Network size={15}/></span>
+                <div><h2>RF landscape</h2><p>Observed bands and nearby access points · grouped by scan metadata</p></div>
               </div>
-              {n.rssi==null?<span style={{fontSize:10,color:C.muted}}>RSSI unavailable</span>:<AnimatedBars rssi={n.rssi}/>} 
+              <div className="wa-surface-tools">
+                <span className="wa-mini-live"><i/> {isLive ? "LIVE" : "PREVIEW"}</span>
+                <button type="button" className="wa-surface-action" onClick={() => navigate("viz")}>Explore RF <ChevronRight size={13}/></button>
+              </div>
             </div>
-          ))}
-        </div>
-        <div className="hover-card anim-fade-d4" style={s.card}>
-          <SHdr title={isLive?"Observed channel density":"Channel density preview"} sub={isLive?"Counts of BSS records per channel; airtime is not measured":"Illustrative example counts; not airtime utilisation"}/>
-          <ResponsiveContainer width="100%" height={120}>
-            <BarChart data={channelCounts} margin={{top:4,right:4,bottom:0,left:-24}}>
-              <CartesianGrid strokeDasharray="3 3" stroke={C.border} horizontal vertical={false}/>
-              <XAxis dataKey="label" tick={{fontSize:9,fill:C.muted}}/>
-              <YAxis allowDecimals={false} tick={{fontSize:9,fill:C.muted}}/>
-              <Tooltip contentStyle={{background:C.card2,border:`1px solid ${C.border}`,borderRadius:6,fontSize:11}}
-                formatter={v=>[v,"Observed BSS records"]}/>
-              <Bar dataKey="count" fill={C.cyan} radius={[3,3,0,0]} opacity={0.82} animationDuration={800}/>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+            <div className="wa-flow-legend">
+              {bandOrder.map(band => <span key={band}><i style={{ background: bandColours[band] }}/>{band}<b>{isLive ? bandData.find(item => item.band === band).count : "—"}</b></span>)}
+              <div className="wa-flow-filter">
+                {["all", ...bandOrder].map(band => <button type="button" key={band} aria-pressed={activeBand === band} onClick={() => setActiveBand(band)}>{band === "all" ? "All bands" : band.replace("GHz", "")}</button>)}
+              </div>
+            </div>
+            {isLive && shownNetworks.length > 0 ? <div className="wa-flow-map" style={{ minHeight: flowHeight }}>
+              <div className="wa-flow-column-labels"><span>RADIO BAND</span><span>OBSERVED ACCESS POINT</span><span>SIGNAL</span></div>
+              <svg className="wa-flow-lines" viewBox={`0 0 820 ${flowHeight}`} preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="waFlowCoral" x1="0" x2="1"><stop offset="0%" stopColor={C.cyan} stopOpacity=".16"/><stop offset="100%" stopColor={C.cyan} stopOpacity=".66"/></linearGradient>
+                  <linearGradient id="waFlowMint" x1="0" x2="1"><stop offset="0%" stopColor={C.green} stopOpacity=".13"/><stop offset="100%" stopColor={C.green} stopOpacity=".66"/></linearGradient>
+                  <linearGradient id="waFlowViolet" x1="0" x2="1"><stop offset="0%" stopColor={C.purple} stopOpacity=".15"/><stop offset="100%" stopColor={C.purple} stopOpacity=".66"/></linearGradient>
+                </defs>
+                {shownNetworks.map((network,index)=>{
+                  const y=45+index*43;
+                  const gradient=network.band==="2.4GHz"?"url(#waFlowCoral)":network.band==="5GHz"?"url(#waFlowMint)":network.band==="6GHz"?"url(#waFlowViolet)":"#71829a";
+                  return <g key={network.bssid || network.ssid || index}>
+                    <path d={`M 95 ${y} C 205 ${y}, 228 ${y}, 324 ${y} S 425 ${y}, 542 ${y}`} stroke={gradient} strokeWidth="12" fill="none" strokeLinecap="round" opacity=".22"/>
+                    <path className="wa-flow-ribbon" d={`M 95 ${y} C 205 ${y}, 228 ${y}, 324 ${y} S 425 ${y}, 542 ${y}`} stroke={gradient} strokeWidth="2" fill="none" strokeLinecap="round"/>
+                  </g>;
+                })}
+              </svg>
+              <div className="wa-flow-rows">
+                {shownNetworks.map((network,index)=>{
+                  const colour=bandColours[network.band] || C.muted;
+                  const rssi=network.rssi == null ? null : Number(network.rssi);
+                  const strength=rssi == null ? 0 : Math.max(0,Math.min(100,(rssi+100)/70*100));
+                  return <div className="wa-flow-row" key={network.bssid || network.ssid || index}>
+                    <div className="wa-flow-band"><span style={{ background: colour }}/>{network.band || "Unknown"}</div>
+                    <div className="wa-flow-ap">
+                      <span className="wa-flow-ap-icon" style={{ borderColor: colour+"55", color: colour }}><Wifi size={14}/></span>
+                      <span className="wa-flow-ap-copy"><strong>{network.ssid || "Hidden network"}</strong><small>{network.bssid || "BSSID not reported"} · Ch {network.ch ?? "—"} · {network.width || "Width n/r"}</small></span>
+                      {network.rogue === true && <span className="wa-flow-flag">REVIEW</span>}
+                    </div>
+                    <div className="wa-flow-signal">
+                      <div className="wa-flow-signal-track"><i style={{ width: `${strength}%`, background: colour }}/></div>
+                      <strong style={{ color: colour }}>{rssi == null ? "—" : `${rssi} dBm`}</strong>
+                    </div>
+                  </div>;
+                })}
+              </div>
+            </div> : <div className="wa-flow-empty">
+              <div className="wa-flow-empty-orbit"><Wifi size={23}/></div>
+              <strong>{isLive ? "No access points in this band" : "Waiting for live RF observations"}</strong>
+              <span>{isLive ? "Choose another band or run a fresh scan to inspect nearby BSS records." : "The dashboard will map actual access points, their reported bands and measured RSSI after a live scan."}</span>
+              {!isLive && <button type="button" onClick={onScan}><RefreshCw size={13}/> Run live scan</button>}
+            </div>}
+            <div className="wa-flow-disclaimer"><Info size={12}/> Links group BSS records by reported band; they do not represent packet routes, propagation paths or coverage predictions.</div>
+          </div>
+
+          <div className="wa-observe-bottom-grid">
+            <section className="wa-surface wa-mini-chart-card">
+              <div className="wa-surface-header compact">
+                <div className="wa-surface-title"><span className="wa-surface-icon mint"><Radio size={14}/></span><div><h2>Radio distribution</h2><p>Observed BSS records by band</p></div></div>
+                <button type="button" className="wa-surface-action icon-only" onClick={() => navigate("wireless")} aria-label="Open wireless details"><ChevronRight size={14}/></button>
+              </div>
+              {isLive && knownBands > 0 ? <div className="wa-band-bars">
+                {bandData.map(item=><div key={item.band} className="wa-band-bar-row">
+                  <span>{item.band}</span><div><i style={{ width: `${item.count/knownBands*100}%`, background: item.colour }}/></div><strong>{item.count}</strong>
+                </div>)}
+                <div className="wa-band-total">{knownBands} band-classified BSS records <span>· not airtime utilisation</span></div>
+              </div> : <div className="wa-mini-empty">Live band observations will appear here after scanning.</div>}
+            </section>
+            <section className="wa-surface wa-mini-chart-card">
+              <div className="wa-surface-header compact">
+                <div className="wa-surface-title"><span className="wa-surface-icon violet"><Activity size={14}/></span><div><h2>Signal readings</h2><p>RSSI from the latest scan</p></div></div>
+                <button type="button" className="wa-surface-action icon-only" onClick={() => navigate("signal")} aria-label="Open signal history"><ChevronRight size={14}/></button>
+              </div>
+              {isLive && measured.length > 0 ? <div className="wa-rssi-summary">
+                <div><span>STRONGEST</span><strong>{formatDbm(strongest ? Number(strongest.rssi) : null)}</strong><small>{strongest?.ssid || strongest?.bssid || "—"}</small></div>
+                <div><span>WEAKEST</span><strong>{formatDbm(weakest ? Number(weakest.rssi) : null)}</strong><small>{weakest?.ssid || weakest?.bssid || "—"}</small></div>
+                <div><span>MEASURED</span><strong>{measured.length}<small> / {liveNets.length}</small></strong><small>Access points with RSSI</small></div>
+              </div> : <div className="wa-mini-empty">No measured RSSI values are available yet.</div>}
+            </section>
+            <section className="wa-surface wa-mini-chart-card">
+              <div className="wa-surface-header compact">
+                <div className="wa-surface-title"><span className="wa-surface-icon amber"><Gauge size={14}/></span><div><h2>Connectivity</h2><p>Latest host diagnostic</p></div></div>
+                <button type="button" className="wa-surface-action icon-only" onClick={() => navigate("diagnostics")} aria-label="Open diagnostics"><ChevronRight size={14}/></button>
+              </div>
+              <div className="wa-connectivity-stats">
+                <div><span>LATENCY</span><strong>{validLatency == null ? "—" : `${validLatency.toFixed(1)}<small> ms</small>`}</strong></div>
+                <div><span>PACKET LOSS</span><strong>{validLoss == null ? "—" : `${validLoss.toFixed(1)}<small>%</small>`}</strong></div>
+              </div>
+              <div className="wa-connectivity-note">{diag ? "Values reported by the latest diagnostics response." : "Run a diagnostic to collect latency and packet-loss measurements."}</div>
+            </section>
+          </div>
+        </section>
+
+        <aside className="wa-observe-side-column">
+          <section className="wa-surface wa-events-panel">
+            <div className="wa-surface-header">
+              <div className="wa-surface-title"><span className="wa-surface-icon coral"><Bell size={14}/></span><div><h2>Event stream</h2><p>Current scan observations</p></div></div>
+              <span className="wa-event-count">{alertsProp.length}</span>
+            </div>
+            <div className="wa-event-list">
+              {alertsProp.slice(0,5).map((alert,index)=>{
+                const tone=alert.type==="danger"?"danger":alert.type==="warning"?"warning":"info";
+                const Icon=tone==="danger"?AlertTriangle:tone==="warning"?AlertTriangle:Info;
+                return <div className="wa-event-item" key={String(alert.time)+"-"+index}>
+                  <span className={"wa-event-icon "+tone}><Icon size={13}/></span>
+                  <div><strong>{alert.msg}</strong><small>{alert.time || "Latest scan"}</small></div>
+                </div>;
+              })}
+              {alertsProp.length===0 && <div className="wa-event-empty"><span><CheckCircle size={17}/></span><strong>No current scan hints</strong><small>Persistent monitoring and incident history are available in the Alerts workspace.</small></div>}
+            </div>
+            <button type="button" className="wa-panel-footer-link" onClick={() => navigate("alerts")}>Open alert centre <ChevronRight size={13}/></button>
+          </section>
+
+          <section className="wa-surface wa-health-panel">
+            <div className="wa-surface-header">
+              <div className="wa-surface-title"><span className="wa-surface-icon mint"><Shield size={14}/></span><div><h2>Security mix</h2><p>Observed advertised security modes</p></div></div>
+              <button type="button" className="wa-surface-action icon-only" onClick={() => navigate("wireless")} aria-label="Review observed networks"><ChevronRight size={14}/></button>
+            </div>
+            {isLive && liveNets.length > 0 ? <div className="wa-security-breakdown">
+              {securityData.map(item=><div className="wa-security-row" key={item.label}>
+                <div><span>{item.label}</span><strong>{item.count}</strong></div>
+                <div className="wa-security-track"><i style={{ width: `${item.count/liveNets.length*100}%`, background: item.colour }}/></div>
+              </div>)}
+              <small>Classified from scan security fields; unknown modes are grouped under Open / other.</small>
+            </div> : <div className="wa-mini-empty">Security mix appears when live BSS metadata is available.</div>}
+          </section>
+
+          <section className="wa-surface wa-devices-panel">
+            <div className="wa-surface-header">
+              <div className="wa-surface-title"><span className="wa-surface-icon violet"><Smartphone size={14}/></span><div><h2>Device availability</h2><p>LAN discovery status</p></div></div>
+              <button type="button" className="wa-surface-action icon-only" onClick={() => navigate("devices")} aria-label="Open device inventory"><ChevronRight size={14}/></button>
+            </div>
+            {isLive ? <div className="wa-device-availability">
+              <div className="wa-device-total"><strong>{devs.length}</strong><span>reported devices</span></div>
+              <div className="wa-device-stacks"><i style={{ width: devs.length ? `${onlineCount/devs.length*100}%` : "0%" }}/><i style={{ width: devs.length ? `${offlineCount/devs.length*100}%` : "0%" }}/></div>
+              <div className="wa-device-legend"><span><i className="online"/>Online <b>{onlineCount}</b></span><span><i className="offline"/>Offline <b>{offlineCount}</b></span><span><i className="unknown"/>Unknown <b>{devs.length-knownDeviceCount}</b></span></div>
+            </div> : <div className="wa-mini-empty">Live device inventory is not connected.</div>}
+          </section>
+
+          <section className="wa-surface wa-band-health-panel">
+            <div className="wa-surface-header compact">
+              <div className="wa-surface-title"><span className="wa-surface-icon amber"><Radio size={14}/></span><div><h2>Radio bands</h2><p>Current observations</p></div></div>
+            </div>
+            <div className="wa-band-health-list">
+              {bandData.map(item=><div className="wa-band-health-row" key={item.band}>
+                <span className="wa-band-health-dot" style={{ background: item.colour }}/><span>{item.band}</span><strong>{isLive ? item.count : "—"}</strong>
+              </div>)}
+            </div>
+          </section>
+        </aside>
+      </div>
+      <div className="wa-dashboard-footer">
+        <span><Shield size={12}/> Measurements stay on this analyzer unless an external integration is configured.</span>
+        <span>Signal Pulse · Local-first network observability</span>
       </div>
     </div>
   );
 }
+
 
 function WirelessPanel({ networks: netsProp, isLive = false }) {
   const [filter,setFilter]=useState("");
@@ -1241,7 +1408,7 @@ export default function App() {
     accountSecurity:<AccountSecurityPanel/>,
     webhookDelivery:<WebhookDeliveryPanel/>,
     billing:      <BillingPanel/>,
-    dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode}/>,
+    dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode} onNavigate={switchTab} onScan={scan} lastUpdated={lastUpdated}/>,
     wireless:    <WirelessPanel networks={networks} isLive={liveMode}/>,
     signal:      <SignalPanel rssiData={rssiData}/>,
     speed:       <SpeedPanel speedData={speedData} lastTest={lastSpeedTest} onTestComplete={recordSpeedTest}/>,
@@ -1312,6 +1479,14 @@ export default function App() {
       !navQuery.trim() || `${item.label} ${group.g}`.toLowerCase().includes(navQuery.trim().toLowerCase())
     ),
   })).filter(group=>group.items.length>0);
+  const primaryNav=[
+    {id:"dashboard",label:"Overview",Icon:LayoutDashboard},
+    {id:"wireless",label:"Wireless",Icon:Wifi},
+    {id:"signal",label:"Experience",Icon:Activity},
+    {id:"devices",label:"Clients",Icon:Smartphone},
+    {id:"viz",label:"RF analytics",Icon:BarChart2},
+    {id:"fleet",label:"Sites & fleet",Icon:Map},
+  ];
   const commandItems=[
     ...accessibleNavGroups.flatMap(group=>group.items.map(item=>({...item,group:group.g}))),
     {id:"settings",label:"Settings",Icon:Settings,group:"System"},
@@ -1426,6 +1601,11 @@ export default function App() {
             <div className="wa-topbar-divider"/>
             <span className="wa-topbar-current">{current?.label || "Dashboard"}</span>
           </div>
+          <nav className="wa-global-nav" aria-label="Primary workspace navigation">
+            {primaryNav.map(item=><button type="button" key={item.id} className={`wa-global-nav-item ${tab===item.id?"active":""}`} onClick={()=>switchTab(item.id)}>
+              <item.Icon size={13}/><span>{item.label}</span>
+            </button>)}
+          </nav>
           <div className="wa-topbar-actions">
             <div className={"wa-live-pill "+(liveMode?"is-live":liveError?"is-offline":"is-demo")} title={liveError || undefined}>
               <span/>{checking?"CONNECTING":liveMode?"LIVE OBSERVATIONS":liveError?"SERVICE OFFLINE":"DEMO PREVIEW"}
