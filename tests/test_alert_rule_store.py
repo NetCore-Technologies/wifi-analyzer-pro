@@ -209,6 +209,24 @@ class AlertRuleStoreTests(unittest.TestCase):
         ])
         self.assertIsNone(incomplete_label["open_network_count"])
 
+    def test_public_internet_probe_metrics_are_only_emitted_for_known_probe_states(self):
+        unknown = diagnostic_observations({"internet_probe_status": "unavailable"})
+        self.assertIsNone(unknown["internet_outage"])
+        self.assertIsNone(unknown["internet_packet_loss_pct"])
+        reachable = diagnostic_observations({
+            "internet_probe_status": "reachable",
+            "internet_latency_ms": 24.5,
+            "internet_packet_loss_pct": 0,
+        })
+        self.assertEqual(reachable["internet_outage"], 0.0)
+        self.assertEqual(reachable["internet_latency_ms"], 24.5)
+        unreachable = diagnostic_observations({
+            "internet_probe_status": "unreachable",
+            "internet_packet_loss_pct": 100,
+        })
+        self.assertEqual(unreachable["internet_outage"], 1.0)
+        self.assertEqual(unreachable["internet_packet_loss_pct"], 100)
+
     def test_open_network_and_measured_diagnostic_extraction(self):
         values = scan_observations([
             {"ssid": "open", "security": "Open", "rssi": -40},

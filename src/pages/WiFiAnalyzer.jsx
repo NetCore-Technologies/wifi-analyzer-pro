@@ -10,6 +10,7 @@ import ChannelChart from '../components/wifi/ChannelChart';
 import SignalHistoryChart from '../components/wifi/SignalHistoryChart';
 import RadarSweep from '../components/wifi/RadarSweep';
 import HeatmapGrid from '../components/wifi/HeatmapGrid';
+import InteractiveFloorplanMapper from '../components/InteractiveFloorplanMapper.jsx';
 import BandSteeringPanel from '../components/wifi/BandSteeringPanel';
 import PhyInfoPanel from '../components/wifi/PhyInfoPanel';
 import LinkStatsPanel from '../components/wifi/LinkStatsPanel';
@@ -30,12 +31,12 @@ const TABS = [
   { id: 'diagnostics', label: 'Diagnostics', icon: Globe },
   { id: 'channels', label: 'Channels', icon: BarChart2 },
   { id: 'history', label: 'Signal History', icon: Radio },
-  { id: 'heatmap', label: 'Signal Compare', icon: Map },
+  { id: 'heatmap', label: 'Floorplan Mapper', icon: Map },
   { id: 'band', label: 'Band Steering', icon: ArrowRightLeft },
   { id: 'devices', label: 'Devices', icon: Network },
   { id: 'speedtest', label: 'Speed Test', icon: Zap },
   { id: 'rogue', label: 'Rogue AP', icon: ShieldAlert },
-  { id: 'recommend', label: 'Channel Candidates', icon: Radio },
+  { id: 'recommend', label: 'Best Channel', icon: Radio },
   { id: 'losshist', label: 'Loss History', icon: Activity },
   { id: 'trends', label: 'Historical Trends', icon: Activity },
 ];
@@ -214,10 +215,13 @@ export default function WiFiAnalyzer() {
                   </div>
                 )}
                 {activeTab === 'heatmap' && (
-                  <div className="glass rounded-xl p-5">
-                    <h2 className="text-sm font-semibold text-foreground mb-2">Signal Distribution · Non-spatial</h2>
-                    <p className="text-xs text-muted-foreground mb-4">Measured RSSI comparison only. Physical AP locations require surveyed floor-plan coordinates.</p>
-                    <HeatmapGrid networks={networks} />
+                  <div className="space-y-4">
+                    <InteractiveFloorplanMapper />
+                    <div className="glass rounded-xl p-5">
+                      <h2 className="text-sm font-semibold text-foreground mb-2">Non-spatial signal comparison</h2>
+                      <p className="text-xs text-muted-foreground mb-4">RSSI observations by access point; this view does not represent physical locations.</p>
+                      <HeatmapGrid networks={networks} />
+                    </div>
                   </div>
                 )}
                 {activeTab === 'band' && (
@@ -246,7 +250,7 @@ export default function WiFiAnalyzer() {
                 )}
                 {activeTab === 'recommend' && (
                   <div className="glass rounded-xl p-5">
-                    <h2 className="text-sm font-semibold text-foreground mb-4">Observed Channel Candidates</h2>
+                    <h2 className="text-sm font-semibold text-foreground mb-4">Automated Best Channel Recommendation</h2>
                     <ChannelRecommendPanel congestion={congestion} networks={networks} />
                   </div>
                 )}

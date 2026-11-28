@@ -29,6 +29,9 @@ function metricDefaults(metric) {
     packet_loss_pct: { operator: 'gte', threshold: '5', recovery_threshold: '2' },
     gateway_jitter_ms: { operator: 'gt', threshold: '30', recovery_threshold: '20' },
     dns_resolution_ms: { operator: 'gt', threshold: '250', recovery_threshold: '200' },
+    internet_latency_ms: { operator: 'gt', threshold: '120', recovery_threshold: '90' },
+    internet_packet_loss_pct: { operator: 'gte', threshold: '5', recovery_threshold: '2' },
+    internet_outage: { operator: 'gte', threshold: '1', recovery_threshold: '0' },
   };
   return values[metric] || values.minimum_rssi_dbm;
 }
@@ -70,6 +73,7 @@ export default function SiteAlertRulesPanel() {
   const [metricCatalog, setMetricCatalog] = useState([]);
   const [canManage, setCanManage] = useState(false);
   const [evaluationEnabled, setEvaluationEnabled] = useState(false);
+  const [monitorStatus, setMonitorStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -119,6 +123,7 @@ export default function SiteAlertRulesPanel() {
       setEvents([]);
       setCanManage(false);
       setMetricCatalog([]);
+      setMonitorStatus(null);
       return;
     }
     setLoading(true);
@@ -136,12 +141,14 @@ export default function SiteAlertRulesPanel() {
       setCanManage(data.can_manage === true);
       setEvaluationEnabled(data.evaluation_enabled === true);
       setMetricCatalog(Array.isArray(data.metric_catalog) ? data.metric_catalog : []);
+      setMonitorStatus(data.background_monitor || null);
     } catch (loadError) {
       if (loadError.name === 'AbortError') return;
       setRules([]);
       setEvents([]);
       setCanManage(false);
       setEvaluationEnabled(false);
+      setMonitorStatus(null);
       setError(loadError.message || 'Unable to load site alert state.');
     } finally {
       setLoading(false);
@@ -212,6 +219,90 @@ export default function SiteAlertRulesPanel() {
       await loadSiteData();
     } catch (saveError) {
       setError(saveError.message || 'Unable to save the alert rule.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function createRecommendedRules() {
+    if (!canManage || !siteId || !evaluationEnabled) return;
+    const defaults = [
+      {
+        name: 'Internet connection lost',
+        metric: 'internet_outage',
+        operator: 'gte',
+        threshold: 1,
+        recovery_threshold: 0,
+        severity: 'critical',
+        hold_for_seconds: 30,
+        dedupe_window_seconds: 900,
+      },
+      {
+        name: 'Internet latency elevated',
+        metric: 'internet_latency_ms',
+        operator: 'gt',
+        threshold: 150,
+        recovery_threshold: 100,
+        severity: 'warning',
+        hold_for_seconds: 30,
+        dedupe_window_seconds: 900,
+      },
+      {
+        name: 'Internet packet loss elevated',
+        metric: 'internet_packet_loss_pct',
+        operator: 'gte',
+        threshold: 5,
+        recovery_threshold: 2,
+        severity: 'warning',
+        hold_for_seconds: 30,
+        dedupe_window_seconds: 900,
+      },
+      {
+        name: 'Gateway latency elevated',
+        metric: 'gateway_latency_ms',
+        operator: 'gt',
+        threshold: 100,
+        recovery_threshold: 80,
+        severity: 'warning',
+        hold_for_seconds: 30,
+        dedupe_window_seconds: 900,
+      },
+    ];
+    const existingMetrics = new Set(rules.map(rule => rule.metric));
+    const missing = defaults.filter(rule => !existingMetrics.has(rule.metric));
+    if (!missing.length) {
+      setNotice('The recommended Internet and gateway rules are already configured.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      for (const rule of missing) {
+        const response = await apiFetch(apiBase() + '/api/sites/alert-rules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            operation: 'save',
+            site_id: siteId,
+            rule: {
+              ...rule,
+              quiet_start: null,
+              quiet_end: null,
+              timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+              enabled: true,
+            },
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Unable to create a recommended outage rule.');
+      }
+      setNotice('Created ' + missing.length + ' recommended outage rules. They now evaluate continuously on the local host.');
+      await loadSiteData();
+    } catch (createError) {
+      setError(createError.message || 'Unable to create the recommended outage rules.');
+      await loadSiteData();
     } finally {
       setSaving(false);
     }
@@ -481,8 +572,48 @@ export default function SiteAlertRulesPanel() {
         ))}
       </section>
 
+      <section className="glass rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold text-foreground">24/7 background monitoring</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              The local service probes gateway health and a public Internet target while the dashboard is closed.
+            </p>
+          </div>
+          <span className={'rounded-full px-2.5 py-1 text-[11px] border ' + (monitorStatus?.running ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-200')}>
+            {monitorStatus?.running ? 'Monitor running' : 'Monitor unavailable'}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          <div className="rounded-lg bg-secondary/30 p-3"><div className="font-semibold text-foreground">{monitorStatus?.interval_seconds ? monitorStatus.interval_seconds + 's' : '—'}</div><div className="text-muted-foreground mt-1">Probe interval</div></div>
+          <div className="rounded-lg bg-secondary/30 p-3"><div className="font-semibold text-foreground">{monitorStatus?.internet_probe_target || '—'}</div><div className="text-muted-foreground mt-1">Internet probe target</div></div>
+          <div className="rounded-lg bg-secondary/30 p-3"><div className="font-semibold text-foreground">{monitorStatus?.last_probe?.gateway_probe_status || 'Waiting'}</div><div className="text-muted-foreground mt-1">Gateway probe</div></div>
+          <div className="rounded-lg bg-secondary/30 p-3"><div className="font-semibold text-foreground">{monitorStatus?.last_probe?.internet_probe_status || 'Waiting'}</div><div className="text-muted-foreground mt-1">Internet probe</div></div>
+        </div>
+        <div className="text-xs text-muted-foreground">
+          Notification destinations: {monitorStatus?.providers?.length ? monitorStatus.providers.join(', ') : 'none configured'}.
+          {monitorStatus?.last_check_at ? ' Last check: ' + displayTime(monitorStatus.last_check_at) + '.' : ''}
+          {monitorStatus?.delivery_queue?.pending ? ' Pending notifications: ' + monitorStatus.delivery_queue.pending + '.' : ''}
+        </div>
+        {monitorStatus?.configuration_error && <div role="alert" className="text-xs text-amber-200">A notification destination has invalid configuration. Check the provider settings in the protected server environment.</div>}
+        {!monitorStatus?.providers?.length && (
+          <div className="rounded-lg border border-border bg-secondary/20 p-3 text-xs text-muted-foreground space-y-1">
+            Configure one or more official provider destinations in the server environment:
+            <div><code>WIFI_ANALYZER_DISCORD_WEBHOOK_URL</code></div>
+            <div><code>WIFI_ANALYZER_SLACK_WEBHOOK_URL</code></div>
+            <div><code>WIFI_ANALYZER_TELEGRAM_BOT_TOKEN</code> and <code>WIFI_ANALYZER_TELEGRAM_CHAT_ID</code></div>
+            Keep webhook URLs and bot tokens out of source control. They are never shown in this panel or stored in the delivery queue.
+          </div>
+        )}
+        {canManage && evaluationEnabled && (
+          <button type="button" onClick={() => void createRecommendedRules()} disabled={saving}
+            className="inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-50">
+            Add recommended outage rules
+          </button>
+        )}
+      </section>
       <div className="rounded-xl border border-border bg-secondary/20 p-3 text-xs text-muted-foreground">
-        Rules are evaluated only for this host's configured local site when it records a live scan or measured gateway/DNS diagnostics. Quiet hours are stored with each incident as a delivery-suppression indicator. External email, Slack, Discord and MQTT alert delivery are not configured by this feature.
+        The local site is monitored by a background worker even when the dashboard is closed. Gateway metrics use local gateway probes; Internet reachability and WAN loss use a separate public IP probe. Discord, Slack and Telegram notifications are optional and require protected server-side provider credentials.
       </div>
     </div>
   );

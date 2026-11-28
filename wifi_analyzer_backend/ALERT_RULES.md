@@ -2,7 +2,7 @@
 
 ## Evaluation scope
 
-The persistent alert engine evaluates measured observations from the host's live Wi-Fi scans and host gateway/DNS diagnostics for the configured `WIFI_ANALYZER_LOCAL_SITE_ID` (default `local`). Rules can be read for other assigned sites, but creation is rejected until a telemetry evaluator is connected to that site. Demo observations are never evaluated.
+The persistent alert engine evaluates measured observations from the host's live Wi-Fi scans and a server-owned background gateway/Internet monitor for the configured `WIFI_ANALYZER_LOCAL_SITE_ID` (default `local`). The background worker runs while the dashboard is closed. Configure its sample interval with `WIFI_ANALYZER_OUTAGE_MONITOR_INTERVAL_SECONDS` (default 30), its public-IP target with `WIFI_ANALYZER_INTERNET_PROBE_TARGET` (default `1.1.1.1`), or disable it with `WIFI_ANALYZER_OUTAGE_MONITOR_ENABLED=false`. Rules can be read for other assigned sites, but creation is rejected until a telemetry evaluator is connected to that site. Demo observations are never evaluated.
 
 ## Supported measurements
 
@@ -15,6 +15,9 @@ The persistent alert engine evaluates measured observations from the host's live
 | `packet_loss_pct` | Host diagnostics | Packet loss from the local default-gateway ping |
 | `gateway_jitter_ms` | Host diagnostics | Mean absolute change between successive gateway ping RTT samples |
 | `dns_resolution_ms` | Host diagnostics | DNS resolution duration only when the optional DNS probe is configured and succeeds |
+| `internet_latency_ms` | Background monitor | Mean RTT to the configured public IP target |
+| `internet_packet_loss_pct` | Background monitor | Packet loss to the configured public IP target |
+| `internet_outage` | Background monitor | 1 when public target is unreachable, 0 when reachable |
 
 Missing, invalid, unavailable or unconfigured measurements are omitted. They do not count as healthy values and do not resolve an active incident. The open-network count is unknown if any observed AP has missing or explicitly unknown security metadata; unknown does not mean secured. The current platform scanner returns an empty list for both a genuinely empty scan and some adapter/command failures, so an empty scan is treated as unknown and does not trigger a zero-network rule. A distinct successful-empty scan status is required before that alert can be enabled safely.
 
@@ -36,10 +39,10 @@ Incidents transition through active, acknowledged and resolved. Acknowledgements
 - Rules are limited to 100 per site. Resolved incident history is retained for up to 365 days and bounded to 20,000 events per site; active incidents are not discarded to satisfy the history limit.
 - SQLite state is stored outside the repository with owner-only permissions on POSIX systems. Override the database path with `WIFI_ANALYZER_ALERT_DB`.
 
-External notifications use the optional alert-to-webhook bridge documented in `ALERT_WEBHOOK_BRIDGE.md`. Incident transitions are written to a durable SQLite outbox with the incident change. The bridge applies the saved subscription's event, severity and site filters, signs matching events using a protected external key file and enqueues them into the existing DNS-pinned HTTPS delivery queue. Email, Slack, Discord and MQTT transports are not built into the alert engine itself.
+Native Discord, Slack and Telegram delivery is optional. Set `WIFI_ANALYZER_DISCORD_WEBHOOK_URL`, `WIFI_ANALYZER_SLACK_WEBHOOK_URL`, or both `WIFI_ANALYZER_TELEGRAM_BOT_TOKEN` and `WIFI_ANALYZER_TELEGRAM_CHAT_ID` in the protected server environment. The monitor stores retryable delivery jobs in a separate SQLite outbox and sends provider-native JSON to fixed official HTTPS hosts. Credentials are not stored in SQLite. TLS verification, public-address DNS resolution, pinned peer connections, response limits and redirect refusal are enforced. The existing signed generic webhook bridge remains independent. Incident transitions are written to a durable SQLite outbox with the incident change. The bridge applies the saved subscription's event, severity and site filters, signs matching events using a protected external key file and enqueues them into the existing DNS-pinned HTTPS delivery queue. Email, Slack, Discord and MQTT transports are not built into the alert engine itself.
 
 When the incident snapshot has `quiet_hours_active=true`, the bridge marks its transition `suppressed` and does not enqueue it. The incident remains visible and can still be acknowledged or resolved. Other delivery failures remain retryable in the notification outbox; `queued` means prepared for the dispatcher, not accepted by the destination. The Webhook Delivery Center reports the actual HTTP delivery outcome separately.
 
 ## Privacy and interpretation
 
-The rule engine stores rule configuration and incident metrics, not raw SSIDs, BSSIDs, client addresses or scan payloads. An RSSI rule uses the weakest measured RSSI in a scan, so it detects weak observations but does not estimate coverage or client experience. Gateway metrics are measured from the local host to its detected default gateway; they are not WAN performance measurements.
+The rule engine stores rule configuration and incident metrics, not raw SSIDs, BSSIDs, client addresses or scan payloads. An RSSI rule uses the weakest measured RSSI in a scan, so it detects weak observations but does not estimate coverage or client experience. Gateway metrics are measured from the local host to its detected default gateway; they are not WAN performance measurements. Internet metrics use an independent ICMP probe to the configured public IP. Blocked ICMP, missing ping permissions or missing tools are treated as unavailable; unknown observations do not create outage or recovery events.

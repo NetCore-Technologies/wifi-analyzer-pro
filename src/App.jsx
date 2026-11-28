@@ -33,6 +33,8 @@ import { appendLiveSignalSample, appendSpeedTestSample } from "./lib/measurement
 import { selectObservationRows } from "./lib/observationRows.js";
 import { useAuth } from "./auth/AuthContext.jsx";
 import SiteAlertRulesPanel from "./components/SiteAlertRulesPanel.jsx";
+import InteractiveFloorplanMapper from "./components/InteractiveFloorplanMapper.jsx";
+import ChannelRecommendPanel from "./components/wifi/ChannelRecommendPanel.jsx";
 
 const API_BASE = `${window.location.protocol}//${window.location.hostname}:199`;
 
@@ -1248,7 +1250,7 @@ export default function App() {
     interface:   <InterfaceTelemetryPanel data={liveLink} rates={linkRates} interfaceName={liveSystem?.wifi_interface}/>,
     diagnostics: <FeatureWorkbench title="Network diagnostics" categoryTerms={["Diagnostics","Discovery","Parsers","Data quality","Utilities","Network operations","Alerts","Scan data"]}/>,
     router:      <FeatureWorkbench title="Router and site operations" categoryTerms={["Router integrations","Router operations","Site inventory","Client operations","Client QoS"]}/>,
-    viz:         <FeatureWorkbench title="RF visualisation and planning" categoryTerms={["RF analysis","RF planning","RF assurance","PHY analysis","Roaming"]}/>,
+    viz:         <div className="space-y-5"><InteractiveFloorplanMapper/><ChannelRecommendPanel networks={networks}/><FeatureWorkbench title="RF visualisation and planning" categoryTerms={["RF analysis","RF planning","RF assurance","PHY analysis","Roaming"]}/></div>,
     export:      <FeatureWorkbench title="Reports and exports" categoryTerms={["Reports","History","Scan history"]}/>,
     remote:      <FeatureWorkbench title="Remote sites and integrations" categoryTerms={["Site inventory","Router integrations","Integrations","Network operations"]}/>,
     advanced:    <FeatureWorkbench title="Advanced security and assurance" categoryTerms={["Security","RF assurance","RF change management","Packet analysis","Privacy"]}/>,
