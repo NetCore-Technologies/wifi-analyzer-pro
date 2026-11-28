@@ -251,7 +251,7 @@ export default function WiFiAnalyzer() {
                 {activeTab === 'recommend' && (
                   <div className="glass rounded-xl p-5">
                     <h2 className="text-sm font-semibold text-foreground mb-4">Automated Best Channel Recommendation</h2>
-                    <ChannelRecommendPanel congestion={congestion} networks={networks} />
+                    <ChannelRecommendPanel congestion={congestion} networks={networks} source={observationSource === "live" && backendConnected && !dataStale ? "live" : "unavailable"} />
                   </div>
                 )}
                 {activeTab === 'trends' && (

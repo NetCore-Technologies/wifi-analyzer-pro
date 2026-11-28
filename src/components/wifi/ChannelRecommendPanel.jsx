@@ -53,12 +53,20 @@ function BandResult({ result }) {
   );
 }
 
-export default function ChannelRecommendPanel({ networks = [] }) {
+export default function ChannelRecommendPanel({ networks = [], source = "unavailable" }) {
   const [analysis, setAnalysis] = useState(null);
   const [analysedAt, setAnalysedAt] = useState('');
   const [busy, setBusy] = useState(false);
 
+  React.useEffect(() => {
+    if (source !== 'live') {
+      setAnalysis(null);
+      setAnalysedAt('');
+    }
+  }, [source]);
+
   function runAnalysis() {
+    if (source !== 'live' || !networks.length) return;
     setBusy(true);
     try {
       setAnalysis(recommendChannels(networks));
@@ -83,7 +91,7 @@ export default function ChannelRecommendPanel({ networks = [] }) {
               </p>
             </div>
           </div>
-          <button type="button" onClick={runAnalysis} disabled={busy || !networks.length}
+          <button type="button" onClick={runAnalysis} disabled={busy || source !== "live" || !networks.length}
             className="inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2 text-xs font-semibold text-primary disabled:opacity-40">
             {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
             Best Channel
@@ -94,7 +102,8 @@ export default function ChannelRecommendPanel({ networks = [] }) {
           <div className="rounded-lg bg-secondary/30 p-2">5 GHz: common 20 MHz candidates</div>
           <div className="rounded-lg bg-secondary/30 p-2">6 GHz: 20 MHz primary channels</div>
         </div>
-        {!networks.length && <p className="text-xs text-amber-300">No scan records are available. Run a live scan before requesting a recommendation.</p>}
+        {source !== 'live' && <p className="text-xs text-amber-300">Live scan data is unavailable. Demo and stale cached observations are deliberately not accepted for channel recommendations. Reconnect the local adapter and refresh the scan.</p>}
+        {source === 'live' && !networks.length && <p className="text-xs text-amber-300">No live scan records are available. Run a scan before requesting a recommendation.</p>}
         {analysedAt && <p className="text-[11px] text-muted-foreground">Analysis completed {analysedAt} · {networks.length} scan records supplied</p>}
       </section>
       {analysis && (
