@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Download, FileImage, MapPin, RefreshCw, Trash2, Upload, Wifi } from 'lucide-react';
 import { apiBase, apiFetch } from '../lib/api.js';
+import { channelNumber, deriveSnr, finiteDbm } from '../lib/rfMeasurement.js';
 
 const DATABASE_NAME = 'wifi-analyzer-pro-floorplans';
 const DATABASE_VERSION = 1;
@@ -61,12 +62,6 @@ function signalColour(value) {
   if (value >= -67) return '#22d3ee';
   if (value >= -75) return '#f59e0b';
   return '#f43f5e';
-}
-
-function finiteDbm(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= -127 && number <= 0 ? number : null;
 }
 
 function pointId() {
@@ -302,8 +297,7 @@ export default function InteractiveFloorplanMapper() {
       if (!selected) throw new Error('The adapter returned no actual RSSI measurement in dBm. No sample was added.');
       const rssi = finiteDbm(selected.rssi ?? selected.rssi_dbm);
       const noise = finiteDbm(selected.noise ?? selected.noise_dbm);
-      const providedSnr = Number(selected.snr ?? selected.snr_db);
-      const snr = Number.isFinite(providedSnr) ? providedSnr : (noise === null ? null : rssi - noise);
+      const snr = deriveSnr(selected, rssi, noise);
       const sample = {
         id: pointId(),
         recorded_at: typeof data.timestamp === 'number' ? new Date(data.timestamp * 1000).toISOString() : new Date().toISOString(),
@@ -317,7 +311,7 @@ export default function InteractiveFloorplanMapper() {
         ssid: String(selected.ssid || '<Hidden network>').slice(0, 128),
         bssid: selected.bssid,
         band: selected.band || null,
-        channel: Number.isInteger(Number(selected.channel)) ? Number(selected.channel) : null,
+        channel: channelNumber(selected),
       };
       setPoints(current => [...current, sample].slice(-MAX_POINTS));
       setSelectedBssid(selected.bssid);
