@@ -1653,7 +1653,7 @@ export default function App() {
         </header>
 
         <main className="wa-main">
-          <div className="wa-page-heading">
+          <div className="wa-page-heading" data-page={tab}>
             <div className="wa-page-heading-meta">
               <span className="wa-page-eyebrow">{activeGroup?.g || "WORKSPACE"} <span/> SIGNAL PULSE</span>
               {lastUpdated&&<span className="wa-page-updated">Last synced {new Date(lastUpdated).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span>}

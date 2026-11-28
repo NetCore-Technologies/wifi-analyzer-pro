@@ -1201,3 +1201,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
  .wa-flow-ribbon,.wa-flow-empty-orbit,.wa-kpi-spark i{animation:none!important}
  .wa-observe-kpi,.wa-flow-signal-track i{transition:none!important}
 }
+
+/* Dashboard occupies the full observability canvas; the inner toolbar owns its context. */
+.wa-page-heading[data-page="dashboard"]{display:none}
+.wa-flow-lines{top:0!important}
