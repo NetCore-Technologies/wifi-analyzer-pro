@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Search } from "lucide-react";
 import { apiFetch } from "../lib/api.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 
