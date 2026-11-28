@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LockKeyhole, ShieldCheck, RefreshCw, Wifi } from 'lucide-react';
+import { LockKeyhole, ShieldCheck, RefreshCw, Wifi, Activity } from 'lucide-react';
 import { AuthContext } from './AuthContext.jsx';
 import { apiBase, getSessionToken, setSessionToken } from '../lib/api.js';
 
