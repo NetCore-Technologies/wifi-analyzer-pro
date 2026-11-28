@@ -37,6 +37,9 @@ export default function TeamAccessPanel() {
   const [role, setRole] = useState("analyst");
   const [siteIds, setSiteIds] = useState([]);
   const [allSites, setAllSites] = useState(false);
+  const [teamQuery, setTeamQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedSiteIds, setSelectedSiteIds] = useState([]);
 
   const loadUsers = useCallback(async () => {
@@ -62,6 +65,12 @@ export default function TeamAccessPanel() {
 
   const enabledCount = users.filter(user => user.enabled).length;
   const roleCount = new Set(users.map(user => user.role)).size;
+  const visibleUsers = users.filter(user => {
+    const matchesQuery = !teamQuery.trim() || user.username.toLowerCase().includes(teamQuery.trim().toLowerCase());
+    const matchesRole = roleFilter === "all" || user.role === roleFilter;
+    const matchesStatus = statusFilter === "all" || (statusFilter === "enabled" ? user.enabled : !user.enabled);
+    return matchesQuery && matchesRole && matchesStatus;
+  });
 
   const createUser = async event => {
     event.preventDefault();
@@ -191,15 +200,34 @@ export default function TeamAccessPanel() {
           </div>
           {loading ? <span style={styles.muted}>Loading…</span> : null}
         </div>
+        <div className="wa-team-filters">
+          <label className="wa-team-search">
+            <Search size={14}/>
+            <input type="search" value={teamQuery} onChange={event => setTeamQuery(event.target.value)} placeholder="Search people by username…" aria-label="Search team members"/>
+          </label>
+          <select aria-label="Filter team by role" value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
+            <option value="all">All roles</option>
+            {ROLES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+            <option value="owner">Owner</option>
+          </select>
+          <select aria-label="Filter team by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="enabled">Enabled</option>
+            <option value="disabled">Disabled</option>
+          </select>
+        </div>
         {error ? <div role="alert" style={{ color: "#f87171", fontSize: 12, marginBottom: 10 }}>{error}</div> : null}
         {notice ? <div role="status" style={{ color: "#4ade80", fontSize: 12, marginBottom: 10 }}>{notice}</div> : null}
         <div className="wa-team-directory-stats"><div><strong>{users.length}</strong><span>Total accounts</span></div><div><strong>{enabledCount}</strong><span>Enabled</span></div><div><strong>{roleCount}</strong><span>Roles in use</span></div><div><strong>100</strong><span>Account capacity</span></div></div>
         <div style={{ display: "grid", gap: 8 }}>
-          {users.map(user => (
+          {visibleUsers.map(user => (
             <div key={user.id} className="wa-team-user-row" style={{ display: "grid", gridTemplateColumns: "minmax(110px,1fr) minmax(140px,1fr) auto", alignItems: "center", gap: 10, borderTop: "1px solid #29374d", padding: "11px 0" }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 650, fontSize: 12, overflowWrap: "anywhere" }}>{user.username}</div>
-                <div style={{ ...styles.muted, fontSize: 10 }}>{user.role === "owner" ? "Workspace owner · protected" : user.enabled ? "Enabled" : "Disabled"}</div>
+              <div className="wa-team-user-identity">
+                <span className="wa-team-user-avatar">{user.username.slice(0, 2).toUpperCase()}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 650, fontSize: 12, overflowWrap: "anywhere" }}>{user.username}</div>
+                  <div style={{ ...styles.muted, fontSize: 10 }}>{user.role === "owner" ? "Workspace owner · protected" : user.enabled ? "Enabled account" : "Disabled account"}</div>
+                </div>
               </div>
               <div>
                 {user.role === "owner" || (identity?.role !== "owner" && user.role === "admin") ? (
@@ -251,7 +279,7 @@ export default function TeamAccessPanel() {
               </button>
             </div>
           ))}
-          {!loading && users.length === 0 ? <div style={styles.muted}>No accounts found.</div> : null}
+          {!loading && visibleUsers.length === 0 ? <div className="wa-team-empty">{users.length === 0 ? "No accounts found." : "No members match these filters."}</div> : null}
         </div>
       </section>
       <p style={{ ...styles.muted, margin: 0, lineHeight: 1.6 }}>Site assignments are enforced by the API. Existing accounts retain their previous all-site access until an owner narrows it. Local TOTP authenticator-app MFA is available under Account Security; OIDC/SAML SSO, WebAuthn and SCIM provisioning are not yet supported. Keep remote access behind a VPN and do not expose the local API directly to the public internet.</p>

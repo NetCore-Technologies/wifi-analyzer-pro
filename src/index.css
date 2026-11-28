@@ -948,3 +948,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
  .wa-auth-footer{flex-direction:column;gap:5px;padding:0 4px;font-size:7px}
 }
 @media(prefers-reduced-motion:reduce){.wa-auth-spinner{animation:none}.wa-auth-submit{transition:none}}
+
+/* Directory controls and team identity styling. */
+.wa-team-directory-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:15px 0 18px}
+.wa-team-directory-stats>div{display:flex;min-width:0;flex-direction:column;gap:4px;padding:12px 13px;border:1px solid rgba(143,166,198,.12);border-radius:10px;background:linear-gradient(145deg,rgba(7,14,25,.72),rgba(17,25,41,.68))}
+.wa-team-directory-stats strong{color:#f1f5fb;font-size:20px;font-weight:780;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.wa-team-directory-stats span{color:#7f90a8;font-size:8px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.wa-team-filters{display:flex;align-items:center;gap:8px;margin:13px 0 9px}
+.wa-team-search{display:flex;align-items:center;gap:8px;flex:1;min-width:150px;height:37px;padding:0 10px;border:1px solid rgba(143,166,198,.16);border-radius:8px;background:#0b1220;color:#8191a9}
+.wa-team-search:focus-within{border-color:rgba(255,131,89,.55);box-shadow:0 0 0 3px rgba(255,131,89,.07)}
+.wa-team-search input{width:100%;min-width:0;border:0!important;outline:0;background:transparent!important;color:#edf3fb!important;font-size:10px!important}
+.wa-team-search input::placeholder{color:#687a93}
+.wa-team-filters>select{min-width:125px;height:37px;padding:0 9px;border:1px solid rgba(143,166,198,.16);border-radius:8px;background:#0b1220;color:#c3cede;font-size:9px}
+.wa-team-user-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.wa-team-user-avatar{width:34px;height:34px;display:grid;place-items:center;flex:0 0 34px;border:1px solid rgba(255,131,89,.2);border-radius:10px;background:linear-gradient(145deg,rgba(255,131,89,.16),rgba(167,139,250,.11));color:#ffad91;font-size:9px;font-weight:850;letter-spacing:.04em}
+.wa-team-empty{padding:18px 12px;border:1px dashed rgba(143,166,198,.16);border-radius:9px;color:#8292a9;font-size:10px;text-align:center}
+.wa-team-role{background:linear-gradient(145deg,rgba(7,14,25,.76),rgba(17,25,41,.72))!important}
+.wa-team-user-row{padding:14px 0!important}
+@media(max-width:700px){.wa-team-directory-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wa-team-filters{align-items:stretch;flex-wrap:wrap}.wa-team-search{flex-basis:100%}.wa-team-filters>select{flex:1;min-width:0}}
