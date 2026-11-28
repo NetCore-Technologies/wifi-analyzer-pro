@@ -10,7 +10,8 @@ import {
   Lock, Server, LayoutDashboard, ArrowDown, ArrowUp,
   Cpu, HardDrive, Thermometer, Database, Signal, Search,
   Settings, Gauge, Network, Eye, Rss, ScanLine, ChevronRight,
-  Moon, Sun, Menu, X, Terminal, Package, Antenna, FileSearch, CreditCard
+  Moon, Sun, Menu, X, Terminal, Package, Antenna, FileSearch, CreditCard,
+  ChevronDown, LogOut, BellRing, Building2, PanelLeftClose
 } from "lucide-react";
 import { apiFetch } from "./lib/api.js";
 import { createLiveStream } from "./lib/liveStream.js";
@@ -987,6 +988,8 @@ export default function App() {
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [navQuery,setNavQuery]=useState("");
   const [commandOpen,setCommandOpen]=useState(false);
+  const [notificationsOpen,setNotificationsOpen]=useState(false);
+  const [profileOpen,setProfileOpen]=useState(false);
   const collapsed=preferences.compactSidebar;
   const [toasts,setToasts]=useState([]);
   const [rssiData,setRssiData]=useState([]);
@@ -1223,7 +1226,8 @@ export default function App() {
 
   const switchTab=id=>{
     setTab(id);
-
+    setNotificationsOpen(false);
+    setProfileOpen(false);
   };
 
   const panels={
@@ -1259,6 +1263,42 @@ export default function App() {
 
   const allItems=NAV.flatMap(g=>g.items);
   const current=allItems.find(n=>n.id===tab);
+  const activeGroup=accessibleNavGroups.find(group=>group.items.some(item=>item.id===tab));
+  const displayName=identity?.username || identity?.name || "Network operator";
+  const displayRole=(identity?.role || "member").replaceAll("_"," ");
+  const initials=displayName.split(/[.\s_-]+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "WA";
+  const workspaceName=liveSystem?.hostname || "Local workspace";
+  const pageDescriptions={
+    dashboard:"A live operational picture of nearby wireless networks, connected devices and network health.",
+    wireless:"Discover nearby access points and inspect channel, security, signal and radio metadata.",
+    signal:"Review measured RF signal quality over time, using real scan observations only.",
+    phy:"Inspect physical-layer capabilities and radio telemetry reported by your adapter.",
+    interface:"Monitor link counters and measured traffic rates for the active network interface.",
+    diagnostics:"Run network diagnostics and investigate connectivity, latency and packet-loss conditions.",
+    speed:"Measure current download, upload and response performance from this host.",
+    devices:"Review discovered LAN devices and their current reachability and inventory details.",
+    pcap:"Inspect packet captures and investigate protocol-level network behaviour.",
+    system:"Review host resources, runtime details and local analyzer service information.",
+    router:"Connect and manage supported routers and network site operations.",
+    agents:"Operate enrolled router agents and review their reported health and telemetry.",
+    webhookDelivery:"Track outbound alert notifications and delivery attempts.",
+    billing:"Review the active plan, licence status and available subscription options.",
+    teamAccess:"Manage local workspace accounts, roles and site-level access permissions.",
+    accountSecurity:"Protect your account with multi-factor authentication and session controls.",
+    securityAudit:"Review security events and workspace access activity.",
+    history:"Explore retained telemetry and measured network history.",
+    viz:"Map RF coverage, compare channel conditions and plan wireless improvements.",
+    export:"Prepare reports and export available network observations.",
+    alerts:"Review current network alerts and configure persistent monitoring policies.",
+    ai:"Explore rules-based network insights derived from the current observations.",
+    remote:"Connect remote sites and supported network integrations.",
+    advanced:"Use advanced analysis, security and assurance tooling.",
+    api:"Explore API endpoints and integration workflows.",
+    featureTools:"Browse the available diagnostic and operational tool workbench.",
+    fleet:"Review discovered sites, infrastructure and enrolled fleet devices.",
+    plugins:"Configure integrations and extend the analyzer with supported plugins."
+  };
+  const pageDescription=pageDescriptions[tab] || "Operate your wireless environment from one secure, locally managed workspace.";
   const accessibleNavGroups=NAV.map(group=>({
     ...group,
     items:group.items.filter(item=>
@@ -1310,176 +1350,144 @@ export default function App() {
         onChange={updates=>setPreferences(current=>({...current,...updates}))}
         onClose={()=>setSettingsOpen(false)}/>}
 
-      <aside className="wa-sidebar" data-collapsed={collapsed} style={{width:collapsed?54:210,flexShrink:0,background:C.card,
-        borderRight:`1px solid ${C.border}`,display:"flex",flexDirection:"column",
-        transition:"width 0.25s cubic-bezier(.4,0,.2,1)",overflow:"hidden"}}>
-        <div className="wa-brandbar" style={{padding:"12px 10px",borderBottom:`1px solid ${C.border}`,
-          display:"flex",alignItems:"center",gap:10,height:54,flexShrink:0}}>
-          <div style={{width:30,height:30,borderRadius:8,background:C.cyanFaint,
-            display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,
-            border:`1px solid ${C.cyan}33`,animation:"glow 3s ease-in-out infinite"}}>
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
-              stroke={C.cyan} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-              aria-hidden="true">
+      <aside className="wa-sidebar" data-collapsed={collapsed} style={{width:collapsed?72:264,flexShrink:0,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <div className="wa-brandbar">
+          <div className="wa-brand-mark">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={C.cyan} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3 8.5a14 14 0 0 1 18 0M6.4 11.8a8.8 8.8 0 0 1 11.2 0"/>
               <path d="M2.8 17h4.1l2-4 3.1 7 2.5-5h6.7"/>
             </svg>
           </div>
-          {!collapsed&&(
-            <div>
-              <div style={{fontSize:12,fontWeight:700,color:C.text,lineHeight:1,whiteSpace:"nowrap"}}>WiFi Analyzer</div>
-              <div style={{fontSize:9,color:C.cyan,fontWeight:700,letterSpacing:0.8}}>SIGNAL PULSE · PRO v1.0.7</div>
-            </div>
-          )}
+          {!collapsed&&<div className="wa-brand-copy"><div>WiFi Analyzer <span>Pro</span></div><small>SIGNAL PULSE · NETWORK OS</small></div>}
+          {!collapsed&&<span className="wa-brand-version">1.0.7</span>}
         </div>
-
-        {!collapsed&&<div className="wa-nav-search"><Search size={14} aria-hidden="true"/><input type="search" value={navQuery} onChange={event=>setNavQuery(event.target.value)} placeholder="Find a workspace…" aria-label="Search navigation"/></div>}
-
-        <div className="wa-nav-list" style={{flex:1,overflowY:"auto",padding:"6px 0"}}>
+        <div className="wa-sidebar-workspace">
+          <div className="wa-workspace-avatar"><Building2 size={16}/></div>
+          {!collapsed&&<div className="wa-workspace-copy">
+            <span className="wa-workspace-label">CURRENT WORKSPACE</span>
+            <strong title={workspaceName}>{workspaceName}</strong>
+            <small><span className="wa-private-dot"/> Private deployment</small>
+          </div>}
+          {!collapsed&&<ChevronDown size={14} className="wa-workspace-chevron"/>}
+        </div>
+        {!collapsed&&<div className="wa-nav-search">
+          <Search size={14} aria-hidden="true"/>
+          <input type="search" value={navQuery} onChange={event=>setNavQuery(event.target.value)} placeholder="Search your workspace…" aria-label="Search navigation"/>
+          <kbd>/</kbd>
+        </div>}
+        <div className="wa-nav-caption">{!collapsed&&"WORKSPACE"}</div>
+        <div className="wa-nav-list" style={{flex:1,overflowY:"auto"}}>
           {visibleNavGroups.map(group=>(
             <div key={group.g} className="wa-nav-group">
-              {!collapsed&&(
-                <div className="wa-nav-group-label" style={{fontSize:8,color:C.muted,letterSpacing:1.2,padding:"8px 12px 3px",
-                  fontWeight:700,userSelect:"none"}}>{group.g}</div>
-              )}
+              {!collapsed&&<div className="wa-nav-group-label">{group.g}</div>}
               {group.items.map(item=>{
                 const active=tab===item.id;
                 return (
-                  <button key={item.id}
-                    className={`nav-btn wa-nav-item${active?" active":""}`} aria-current={active?"page":undefined}
-                    onClick={()=>switchTab(item.id)}
-                    title={collapsed?item.label:undefined}
-                    style={{width:"100%",display:"flex",alignItems:"center",gap:9,
-                      padding:collapsed?"9px 0":"7px 12px",
-                      paddingLeft:collapsed?0:14,justifyContent:collapsed?"center":"flex-start",
-                      background:active?C.cyanFaint:"transparent",
-                      borderLeft:`2px solid ${active?C.cyan:"transparent"}`,
-                      border:"none",borderLeftWidth:2,
-                      cursor:"pointer",color:active?C.cyan:C.muted,
-                      fontSize:12,fontWeight:active?600:400,textAlign:"left",
-                      transition:"all 0.15s"}}>
-                    <item.Icon size={14} style={{flexShrink:0}}/>
-                    {!collapsed&&<span style={{whiteSpace:"nowrap"}}>{item.label}</span>}
+                  <button key={item.id} className={"nav-btn wa-nav-item"+(active?" active":"")}
+                    aria-current={active?"page":undefined} onClick={()=>switchTab(item.id)} title={collapsed?item.label:undefined}>
+                    <item.Icon size={16} strokeWidth={active?2.2:1.8} style={{flexShrink:0}}/>
+                    {!collapsed&&<span>{item.label}</span>}
+                    {!collapsed&&active&&<span className="wa-nav-active-dot"/>}
                   </button>
                 );
               })}
             </div>
           ))}
           {!collapsed&&navQuery.trim()&&visibleNavGroups.length===0&&(
-            <div className="wa-nav-empty" role="status">
-              <Search size={15}/>
-              <span>No pages match “{navQuery.trim()}”.</span>
-              <button type="button" onClick={()=>setNavQuery("")}>Clear search</button>
-            </div>
+            <div className="wa-nav-empty" role="status"><Search size={15}/><span>No pages match “{navQuery.trim()}”.</span><button type="button" onClick={()=>setNavQuery("")}>Clear search</button></div>
           )}
         </div>
-
-        <div className="wa-sidebar-footer" style={{padding:"8px 8px",borderTop:`1px solid ${C.border}`}}>
-          <button onClick={()=>setPreferences(current=>({...current,compactSidebar:!current.compactSidebar}))}
-            style={{width:"100%",padding:"7px",background:C.card2,
-              border:`1px solid ${C.border}`,borderRadius:7,
-              color:C.muted,cursor:"pointer",fontSize:11,display:"flex",
-              alignItems:"center",justifyContent:"center",gap:6,transition:"all 0.2s"}}>
-            <Menu size={13}/>
-            {!collapsed&&<span>Collapse</span>}
-          </button>
+        <div className="wa-sidebar-bottom">
+          {!collapsed&&<div className="wa-service-card">
+            <div className="wa-service-card-icon"><Activity size={14}/></div>
+            <div className="wa-service-card-copy"><strong>Analyzer service</strong><span>{checking?"Checking local service":liveMode?"Live telemetry active":liveError?"Service unavailable":"Preview mode"}</span></div>
+            <span className={"wa-service-indicator "+(liveMode?"is-live":liveError?"is-offline":"is-demo")}/>
+          </div>}
+          <div className="wa-sidebar-account">
+            <div className="wa-account-avatar">{initials}</div>
+            {!collapsed&&<div className="wa-account-copy"><strong>{displayName}</strong><span>{displayRole}</span></div>}
+            {!collapsed&&<button type="button" className="wa-account-menu" onClick={()=>setProfileOpen(value=>!value)} aria-label="Open account menu"><ChevronDown size={14}/></button>}
+          </div>
+          <div className="wa-sidebar-footer">
+            <button type="button" onClick={()=>setPreferences(current=>({...current,compactSidebar:!current.compactSidebar}))} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"}>
+              {collapsed?<Menu size={15}/>:<PanelLeftClose size={15}/>}
+              {!collapsed&&<span>Collapse sidebar</span>}
+              {!collapsed&&<kbd>⌘ B</kbd>}
+            </button>
+          </div>
         </div>
       </aside>
 
       <div className="wa-workspace" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
-        <header className="wa-topbar" style={{padding:"0 18px",borderBottom:`1px solid ${C.border}`,
-          background:C.card,display:"flex",alignItems:"center",
-          justifyContent:"space-between",height:54,flexShrink:0}}>
-          <div style={{display:"flex",alignItems:"center",gap:12}}>
-            <RadarWidget scanning={scanning}/>
-            <div>
-              <div style={{fontSize:14,fontWeight:700,color:C.text}}>{current?.label||"Dashboard"}</div>
-              <div style={{fontSize:10,color:C.muted,display:"flex",alignItems:"center",gap:5}}>
-                <PulseDot col={checking?C.cyan:liveMode?C.green:liveError?C.red:C.purple} size={6}/>
-                <span title={liveError || undefined}>
-                  {checking
-                    ? "CONNECTING · checking local adapter"
-                    : liveMode
-                      ? `LIVE · ${liveSystem?.wifi_interface || "Wi-Fi adapter detected"}`
-                      : liveError
-                        ? "API UNAVAILABLE · displaying demo data"
-                        : "DEMO DATA · no live adapter connected"}
-                  {lastUpdated ? ` · ${new Date(lastUpdated).toLocaleTimeString()}` : ""}
-                </span>
-              </div>
-            </div>
+        <header className="wa-topbar">
+          <div className="wa-topbar-context">
+            <div className="wa-topbar-radar"><RadarWidget scanning={scanning}/></div>
+            <div className="wa-topbar-breadcrumb"><span>WORKSPACE</span><ChevronRight size={12}/><strong>{activeGroup?.g || "OVERVIEW"}</strong></div>
+            <div className="wa-topbar-divider"/>
+            <span className="wa-topbar-current">{current?.label || "Dashboard"}</span>
           </div>
-          <div className="wa-topbar-actions" style={{display:"flex",alignItems:"center",gap:8}}>
-            <button type="button" className="wa-command-trigger" onClick={()=>setCommandOpen(true)} aria-label="Search all pages" title="Search all pages (Ctrl+K)">
-              <Search size={14}/>
-              <span>Jump to…</span>
-              <kbd>Ctrl K</kbd>
-            </button>
-            <div className="wa-interface-chip" style={{display:"flex",alignItems:"center",gap:6,fontSize:11,color:C.textSec,
-              padding:"4px 10px",background:C.card2,border:`1px solid ${C.border}`,borderRadius:6}}>
-              <Signal size={11} color={C.cyan}/>
-              <span style={{fontFamily:"monospace"}}>{liveSystem?.wifi_interface||"No connected interface reported"}</span>
+          <div className="wa-topbar-actions">
+            <div className={"wa-live-pill "+(liveMode?"is-live":liveError?"is-offline":"is-demo")} title={liveError || undefined}>
+              <span/>{checking?"CONNECTING":liveMode?"LIVE OBSERVATIONS":liveError?"SERVICE OFFLINE":"DEMO PREVIEW"}
             </div>
-            {!checking && (
-              <div className="wa-connection-status" role="status" aria-live="polite"
-                style={{display:"flex",alignItems:"center",gap:5,fontSize:10,fontWeight:700,
-                  padding:"3px 9px",borderRadius:5,letterSpacing:0.6,
-                  background:liveMode?"rgba(34,197,94,0.12)":liveError?"rgba(239,68,68,0.12)":"rgba(168,85,247,0.12)",
-                  border:`1px solid ${liveMode?C.green+"44":liveError?C.red+"44":C.purple+"44"}`,
-                  color:liveMode?C.green:liveError?C.red:C.purple}}>
-                <span style={{width:5,height:5,borderRadius:"50%",
-                  background:liveMode?C.green:liveError?C.red:C.purple,
-                  animation:liveMode?"pulse 1.4s ease-in-out infinite":"none",display:"inline-block"}}/>
-                {liveMode?"LIVE":liveError?"OFFLINE":"DEMO"}
-              </div>
-            )}
-            {liveMode&&(
-              <div className="wa-live-stream-status" role="status" aria-live="polite"
-                title="Authenticated, site-scoped live event stream"
-                style={{display:"flex",alignItems:"center",gap:5,fontSize:9,fontWeight:700,
-                  padding:"3px 7px",borderRadius:5,letterSpacing:0.5,
-                  background:liveStreamStatus==="connected"?"rgba(255,131,89,0.10)":"rgba(168,85,247,0.10)",
-                  border:`1px solid ${liveStreamStatus==="connected"?C.cyan+"44":C.purple+"44"}`,
-                  color:liveStreamStatus==="connected"?C.cyan:C.purple}}>
-                <span style={{width:5,height:5,borderRadius:"50%",
-                  background:liveStreamStatus==="connected"?C.cyan:C.purple,
-                  display:"inline-block"}}/>
-                STREAM {liveStreamStatus.toUpperCase()}
-              </div>
-            )}
-            <button className="wa-scan-button" onClick={scan} disabled={scanning}
-              style={{display:"flex",alignItems:"center",gap:6,padding:"6px 14px",
-                background:scanning?C.cyanFaint:C.cyan+"22",
-                border:`1px solid ${C.cyan}55`,borderRadius:7,
-                color:C.cyan,cursor:scanning?"not-allowed":"pointer",
-                fontSize:12,fontWeight:600,transition:"all 0.2s"}}>
-              <RefreshCw size={12} style={{animation:scanning?"spin 0.7s linear infinite":"none"}}/>
-              {scanning?"Scanning...":"Scan Now"}
+            <div className="wa-topbar-interface" title="Current Wi-Fi interface"><Signal size={13}/><span>{liveSystem?.wifi_interface||"No interface"}</span></div>
+            <button type="button" className="wa-command-trigger" onClick={()=>setCommandOpen(true)} aria-label="Search all pages" title="Search all pages (Ctrl+K)">
+              <Search size={14}/><span>Search anything</span><kbd>Ctrl K</kbd>
             </button>
-            <button onClick={logout} title="Sign out" aria-label="Sign out"
-              style={{width:32,height:32,display:"flex",alignItems:"center",justifyContent:"center",
-                background:C.card2,border:`1px solid ${C.border}`,borderRadius:7,
-                cursor:"pointer",color:C.muted,transition:"all 0.15s"}}>
-              <Lock size={14}/>
+            <div className="wa-topbar-action-wrap">
+              <button type="button" className={"wa-icon-button "+(notificationsOpen?"is-open":"")} onClick={()=>{setNotificationsOpen(value=>!value);setProfileOpen(false);}} aria-label={"Notifications, "+observedAlerts.length+" current alerts"} title="Latest observations">
+                <Bell size={16}/>{observedAlerts.length>0&&<span className="wa-notification-count">{observedAlerts.length>9?"9+":observedAlerts.length}</span>}
+              </button>
+              {notificationsOpen&&<div className="wa-popover wa-notification-popover">
+                <div className="wa-popover-heading"><div><strong>Latest observations</strong><span>Current live scan hints</span></div><button type="button" onClick={()=>setNotificationsOpen(false)} aria-label="Close notifications"><X size={14}/></button></div>
+                {observedAlerts.length===0?<div className="wa-notification-empty"><div className="wa-empty-icon"><BellRing size={18}/></div><strong>You’re all caught up</strong><span>No current scan hints are available. Persistent policy incidents are managed in Alerts.</span></div>:<div className="wa-notification-list">
+                  {observedAlerts.slice(0,5).map((alert,index)=>{
+                    const tone=alert.type==="danger"?"danger":alert.type==="warning"?"warning":"info";
+                    return <div className="wa-notification-item" key={String(alert.time)+"-"+index}>
+                      <span className={"wa-notification-icon "+tone}>{alert.type==="danger"||alert.type==="warning"?<AlertTriangle size={14}/>:<Info size={14}/>}</span>
+                      <span><strong>{alert.msg}</strong><small>{alert.time}</small></span>
+                    </div>;
+                  })}
+                </div>}
+                <button type="button" className="wa-popover-link" onClick={()=>switchTab("alerts")}>Open alert centre <ChevronRight size={13}/></button>
+              </div>}
+            </div>
+            <button className="wa-scan-button" onClick={scan} disabled={scanning} type="button">
+              <RefreshCw size={13} style={{animation:scanning?"spin 0.7s linear infinite":"none"}}/><span>{scanning?"Scanning…":"Run scan"}</span>
             </button>
-            <button onClick={()=>setSettingsOpen(true)} aria-label="Open settings" title="Settings"
-              style={{width:32,height:32,display:"flex",alignItems:"center",justifyContent:"center",
-                background:C.card2,border:`1px solid ${C.border}`,borderRadius:7,
-                cursor:"pointer",color:C.muted,transition:"all 0.15s"}}>
-              <Settings size={14}/>
-            </button>
+            <div className="wa-topbar-action-wrap">
+              <button type="button" className={"wa-profile-trigger "+(profileOpen?"is-open":"")} onClick={()=>{setProfileOpen(value=>!value);setNotificationsOpen(false);}} aria-expanded={profileOpen}>
+                <span className="wa-profile-avatar">{initials}</span><span className="wa-profile-copy"><strong>{displayName}</strong><small>{displayRole}</small></span><ChevronDown size={13}/>
+              </button>
+              {profileOpen&&<div className="wa-popover wa-profile-popover">
+                <div className="wa-profile-popover-head"><span className="wa-profile-avatar large">{initials}</span><div><strong>{displayName}</strong><small>{displayRole} · local account</small></div></div>
+                <div className="wa-profile-menu">
+                  <button type="button" onClick={()=>{setProfileOpen(false);setSettingsOpen(true);}}><Settings size={15}/> Workspace preferences</button>
+                  <button type="button" onClick={()=>switchTab("accountSecurity")}><Shield size={15}/> Account security</button>
+                  {["owner","admin"].includes(identity?.role)&&<button type="button" onClick={()=>switchTab("teamAccess")}><Users size={15}/> Manage team</button>}
+                  <button type="button" onClick={()=>{setProfileOpen(false);logout();}} className="is-danger"><LogOut size={15}/> Sign out</button>
+                </div>
+                <div className="wa-profile-foot"><Lock size={12}/> Protected local session</div>
+              </div>}
+            </div>
           </div>
         </header>
 
-        <main className="wa-main" style={{flex:1,overflowY:"auto",padding:14}}>
-          <div key={tab} style={{animation:"fadeSlideIn 0.28s ease both"}}>
+        <main className="wa-main">
+          <div className="wa-page-heading">
+            <div className="wa-page-heading-meta">
+              <span className="wa-page-eyebrow">{activeGroup?.g || "WORKSPACE"} <span/> SIGNAL PULSE</span>
+              {lastUpdated&&<span className="wa-page-updated">Last synced {new Date(lastUpdated).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span>}
+            </div>
+            <div className="wa-page-heading-row">
+              <div><h1>{current?.label || "Dashboard"}</h1><p>{pageDescription}</p></div>
+              <div className="wa-page-heading-status"><span className={"wa-page-status-dot "+(liveMode?"is-live":liveError?"is-offline":"is-demo")}/>{liveMode?"Live data":liveError?"Backend unavailable":"Local preview"}</div>
+            </div>
+          </div>
+          <div key={tab} className="wa-page-content">
             {panels[tab] || <section role="alert" style={{ ...s.card, maxWidth: 560, margin: "12vh auto", padding: 24 }}>
-              <div style={{ ...s.row, gap: 9, color: C.red, fontWeight: 700, marginBottom: 8 }}>
-                <AlertTriangle size={16}/> Workspace route error
-              </div>
-              <p style={{ color: C.textSec, fontSize: 12, lineHeight: 1.65 }}>
-                The navigation entry “{String(tab)}” is not registered. Reload the application; if the problem persists, report this broken route.
-              </p>
+              <div style={{ ...s.row, gap: 9, color: C.red, fontWeight: 700, marginBottom: 8 }}><AlertTriangle size={16}/> Workspace route error</div>
+              <p style={{ color: C.textSec, fontSize: 12, lineHeight: 1.65 }}>The navigation entry “{String(tab)}” is not registered. Reload the application; if the problem persists, report this broken route.</p>
             </section>}
           </div>
         </main>

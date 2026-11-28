@@ -60,6 +60,9 @@ export default function TeamAccessPanel() {
 
   useEffect(() => { loadUsers(); }, [loadUsers]);
 
+  const enabledCount = users.filter(user => user.enabled).length;
+  const roleCount = new Set(users.map(user => user.role)).size;
+
   const createUser = async event => {
     event.preventDefault();
     if (saving) return;
@@ -114,7 +117,7 @@ export default function TeamAccessPanel() {
   };
 
   return (
-    <div style={styles.panel}>
+    <div className="wa-team-access" style={styles.panel}>
       <section style={styles.card}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
@@ -142,7 +145,7 @@ export default function TeamAccessPanel() {
       <section style={styles.card}>
         <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Add a team member</div>
         <p style={{ ...styles.muted, margin: "0 0 14px" }}>Each person has their own username, password verifier and revocable session.</p>
-        <form onSubmit={createUser} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, alignItems: "end" }}>
+        <form id="wa-team-create" onSubmit={createUser} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, alignItems: "end" }}>
           <label style={{ display: "grid", gap: 5, color: "#a8b6ca", fontSize: 11 }}>
             Username
             <input style={styles.input} value={username} onChange={event => setUsername(event.target.value)} minLength={3} maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,63}" autoComplete="off" required placeholder="e.g. alex.network"/>
@@ -190,9 +193,10 @@ export default function TeamAccessPanel() {
         </div>
         {error ? <div role="alert" style={{ color: "#f87171", fontSize: 12, marginBottom: 10 }}>{error}</div> : null}
         {notice ? <div role="status" style={{ color: "#4ade80", fontSize: 12, marginBottom: 10 }}>{notice}</div> : null}
+        <div className="wa-team-directory-stats"><div><strong>{users.length}</strong><span>Total accounts</span></div><div><strong>{enabledCount}</strong><span>Enabled</span></div><div><strong>{roleCount}</strong><span>Roles in use</span></div><div><strong>100</strong><span>Account capacity</span></div></div>
         <div style={{ display: "grid", gap: 8 }}>
           {users.map(user => (
-            <div key={user.id} style={{ display: "grid", gridTemplateColumns: "minmax(110px,1fr) minmax(140px,1fr) auto", alignItems: "center", gap: 10, borderTop: "1px solid #29374d", padding: "11px 0" }}>
+            <div key={user.id} className="wa-team-user-row" style={{ display: "grid", gridTemplateColumns: "minmax(110px,1fr) minmax(140px,1fr) auto", alignItems: "center", gap: 10, borderTop: "1px solid #29374d", padding: "11px 0" }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 650, fontSize: 12, overflowWrap: "anywhere" }}>{user.username}</div>
                 <div style={{ ...styles.muted, fontSize: 10 }}>{user.role === "owner" ? "Workspace owner · protected" : user.enabled ? "Enabled" : "Disabled"}</div>

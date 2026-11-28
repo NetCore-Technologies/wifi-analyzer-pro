@@ -3,15 +3,6 @@ import { LockKeyhole, ShieldCheck, RefreshCw, Wifi } from 'lucide-react';
 import { AuthContext } from './AuthContext.jsx';
 import { apiBase, getSessionToken, setSessionToken } from '../lib/api.js';
 
-const fieldStyle = {
-  width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 8,
-  background: '#182235', border: '1px solid #435775', color: '#f1f5fb', outline: 'none',
-};
-const buttonStyle = {
-  width: '100%', padding: '12px 14px', borderRadius: 8, border: '1px solid #ff8359',
-  background: 'rgba(255,131,89,.13)', color: '#ff8359', fontWeight: 700, cursor: 'pointer',
-};
-
 export default function AuthGate({ children }) {
   const [mode, setMode] = useState('checking');
   const [password, setPassword] = useState('');
@@ -106,52 +97,71 @@ export default function AuthGate({ children }) {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#090c15', color: '#f1f5fb', display: 'grid', placeItems: 'center', padding: 20, fontFamily: 'system-ui, sans-serif' }}>
-      <div style={{ width: 'min(100%, 420px)', background: '#111624', border: '1px solid #29374d', borderRadius: 14, padding: 28, boxShadow: '0 20px 80px rgba(0,0,0,.4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24 }}>
-          <div style={{ width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: 10, background: 'rgba(255,131,89,.1)', color: '#ff8359' }}><Wifi size={20}/></div>
-          <div><div style={{ fontWeight: 800 }}>WiFi Analyzer Pro</div><div style={{ fontSize: 11, color: '#ff8359' }}>LOCAL ACCOUNT</div></div>
-        </div>
-        {mode === 'checking' ? <p style={{ color: '#a8b6ca' }}>Checking the local backend…</p> : null}
-        {mode === 'recovery' ? <>
-          <h2 style={{ fontSize: 20, margin: '0 0 8px' }}>Account recovery required</h2>
-          <p style={{ color: '#a8b6ca', fontSize: 13 }}>The backend failed closed because its saved password verifier cannot be read. No new account can be created over this screen.</p>
-          <button style={buttonStyle} onClick={refreshStatus}><RefreshCw size={14} style={{ verticalAlign: 'middle', marginRight: 8 }}/>Retry account status</button>
-        </> : null}
-        {mode === 'unavailable' ? <>
-          <h2 style={{ fontSize: 20, margin: '0 0 8px' }}>Backend unavailable</h2>
-          <p style={{ color: '#a8b6ca', fontSize: 13 }}>Start the WiFi Analyzer backend to sign in.</p>
-          <pre style={{ ...fieldStyle, fontSize: 12, overflow: 'auto' }}>python wifi_analyzer_backend/server.py</pre>
-          <button style={buttonStyle} onClick={refreshStatus}><RefreshCw size={14} style={{ verticalAlign: 'middle', marginRight: 8 }}/>Retry connection</button>
-        </> : null}
-        {mode === 'setup' || mode === 'login' ? <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            {mode === 'setup' ? <ShieldCheck color="#56d6ae"/> : <LockKeyhole color="#ff8359"/>}
-            <h2 style={{ fontSize: 20, margin: 0 }}>{mode === 'setup' ? 'Create your local password' : 'Welcome back'}</h2>
+    <div className="wa-auth-shell">
+      <div className="wa-auth-grid">
+        <aside className="wa-auth-story">
+          <div className="wa-auth-brand">
+            <span className="wa-auth-brand-mark">
+              <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 8.5a14 14 0 0 1 18 0M6.4 11.8a8.8 8.8 0 0 1 11.2 0"/><path d="M2.8 17h4.1l2-4 3.1 7 2.5-5h6.7"/>
+              </svg>
+            </span>
+            <span><strong>WiFi Analyzer <em>Pro</em></strong><small>SIGNAL PULSE</small></span>
           </div>
-          <p style={{ color: '#a8b6ca', fontSize: 13, lineHeight: 1.6, marginBottom: 20 }}>
-            {mode === 'setup' ? 'This first-run password protects the local API. It is stored as a salted scrypt verifier in your user config directory.' : 'Enter your local password to unlock the analyzer.'}
-          </p>
-          <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
-            <label style={{ fontSize: 12, color: '#a8b6ca' }} htmlFor="wifi-auth-username">Username</label>
-            <input id="wifi-auth-username" autoComplete="username" required minLength={3} maxLength={64}
-              value={username} onChange={event => setUsername(event.target.value)}
-              style={fieldStyle}/>
-            <label style={{ fontSize: 12, color: '#a8b6ca' }} htmlFor="wifi-auth-password">{mode === 'setup' ? 'Password (12 characters minimum)' : 'Password'}</label>
-            <input id="wifi-auth-password" autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} type="password" minLength={mode === 'setup' ? 12 : undefined} required value={password} onChange={e => setPassword(e.target.value)} style={fieldStyle}/>
-            {mode === 'login' && mfaRequired ? <>
-              <label style={{ fontSize: 12, color: '#a8b6ca' }} htmlFor="wifi-auth-mfa-code">Authenticator code or unused recovery code</label>
-              <input id="wifi-auth-mfa-code" autoComplete="one-time-code" required maxLength={24}
-                value={mfaCode} onChange={event => setMfaCode(event.target.value)}
-                placeholder="123456 or recovery code" style={fieldStyle}/>
+          <div className="wa-auth-story-copy">
+            <span className="wa-auth-kicker"><span/> PRIVATE NETWORK INTELLIGENCE</span>
+            <h1>See your network<br/><span>in a new light.</span></h1>
+            <p>One secure workspace for wireless visibility, RF diagnostics and network operations. Built to keep your data on your own infrastructure.</p>
+            <div className="wa-auth-capabilities">
+              <div><span className="wa-auth-capability-icon"><Activity size={15}/></span><span><strong>Live RF intelligence</strong><small>Signal, spectrum and device visibility</small></span><span className="wa-auth-capability-index">01</span></div>
+              <div><span className="wa-auth-capability-icon violet"><ShieldCheck size={15}/></span><span><strong>Private by design</strong><small>Local-first data and protected sessions</small></span><span className="wa-auth-capability-index">02</span></div>
+              <div><span className="wa-auth-capability-icon mint"><Wifi size={15}/></span><span><strong>Operational control</strong><small>Sites, team roles and monitoring</small></span><span className="wa-auth-capability-index">03</span></div>
+            </div>
+          </div>
+          <div className="wa-auth-visual" aria-hidden="true">
+            <div className="wa-auth-orbit orbit-one"/><div className="wa-auth-orbit orbit-two"/><div className="wa-auth-orbit orbit-three"/>
+            <div className="wa-auth-orbit-core"><Wifi size={28}/><span/></div>
+            <div className="wa-auth-visual-node node-a"/><div className="wa-auth-visual-node node-b"/><div className="wa-auth-visual-node node-c"/>
+            <div className="wa-auth-visual-label">SIGNAL FIELD <span>ENCRYPTED</span></div>
+          </div>
+          <div className="wa-auth-story-footer"><span>NETCORE TECHNOLOGIES</span><span>LOCAL-FIRST · OPERATOR CONTROLLED</span></div>
+        </aside>
+        <section className="wa-auth-panel">
+          <div className="wa-auth-panel-top">
+            <span className="wa-auth-panel-tag"><LockKeyhole size={13}/> SECURE WORKSPACE ACCESS</span>
+            <span className="wa-auth-environment"><span/> PRIVATE DEPLOYMENT</span>
+          </div>
+          <div className="wa-auth-form-wrap">
+            <div className="wa-auth-welcome">
+              <div className="wa-auth-welcome-mark">{mode === "setup" ? <ShieldCheck size={19}/> : <LockKeyhole size={19}/>}</div>
+              <div className="wa-auth-form-eyebrow">{mode === "checking" ? "INITIALISING SESSION" : mode === "setup" ? "FIRST-TIME CONFIGURATION" : mode === "recovery" ? "ACCOUNT RECOVERY" : mode === "unavailable" ? "SERVICE CONNECTION" : "AUTHENTICATED WORKSPACE"}</div>
+              <h2>{mode === "checking" ? "Preparing your workspace" : mode === "setup" ? "Create your account password" : mode === "recovery" ? "Recovery required" : mode === "unavailable" ? "Service unavailable" : "Welcome back"}</h2>
+              <p>{mode === "setup" ? "Set a strong local password to secure this analyzer instance. Your credentials stay on the host." : mode === "login" ? "Sign in to continue to your network operations workspace." : mode === "checking" ? "Verifying your local analyzer and session…" : mode === "recovery" ? "The saved local credential file could not be read. Restore a valid backup on the host before signing in." : "Start the WiFi Analyzer backend to unlock this workspace."}</p>
+            </div>
+            {mode === "checking" ? <div className="wa-auth-loading"><span className="wa-auth-spinner"/><span>Checking local authentication service</span></div> : null}
+            {mode === "recovery" ? <div className="wa-auth-action-card"><p>No new account can be created from this screen. The service has failed closed to protect the existing account.</p><button className="wa-auth-submit" type="button" onClick={refreshStatus}><RefreshCw size={15}/> Retry account status</button></div> : null}
+            {mode === "unavailable" ? <div className="wa-auth-action-card"><p>Start the local service with the command below, then retry your connection.</p><code>python wifi_analyzer_backend/server.py</code><button className="wa-auth-submit" type="button" onClick={refreshStatus}><RefreshCw size={15}/> Retry connection</button></div> : null}
+            {mode === "setup" || mode === "login" ? <>
+              <form onSubmit={submit} className="wa-auth-form">
+                <label htmlFor="wifi-auth-username">Username</label>
+                <input id="wifi-auth-username" className="wa-auth-input" autoComplete="username" required minLength={3} maxLength={64} value={username} onChange={event => setUsername(event.target.value)} placeholder="Your workspace username"/>
+                <div className="wa-auth-label-row"><label htmlFor="wifi-auth-password">{mode === "setup" ? "Create password" : "Password"}</label>{mode === "setup" ? <span>12+ characters</span> : null}</div>
+                <input id="wifi-auth-password" className="wa-auth-input" autoComplete={mode === "setup" ? "new-password" : "current-password"} type="password" minLength={mode === "setup" ? 12 : undefined} required value={password} onChange={event => setPassword(event.target.value)} placeholder={mode === "setup" ? "Choose a strong password" : "Enter your password"}/>
+                {mode === "login" && mfaRequired ? <>
+                  <label htmlFor="wifi-auth-mfa-code">Authenticator code or unused recovery code</label>
+                  <input id="wifi-auth-mfa-code" className="wa-auth-input" autoComplete="one-time-code" required maxLength={24} value={mfaCode} onChange={event => setMfaCode(event.target.value)} placeholder="123456 or recovery code"/>
+                </> : null}
+                <button className="wa-auth-submit" type="submit" disabled={busy}>{busy ? <><span className="wa-auth-spinner small"/> Verifying credentials…</> : <>{mode === "setup" ? "Create password and continue" : "Sign in to workspace"} <span>→</span></>}</button>
+              </form>
+              <div className="wa-auth-form-security"><ShieldCheck size={14}/><span>Protected by local authentication{mfaRequired ? " · multi-factor verification enabled" : ""}</span></div>
             </> : null}
-            <button type="submit" disabled={busy} style={{ ...buttonStyle, opacity: busy ? .65 : 1 }}>{busy ? 'Please wait…' : mode === 'setup' ? 'Create password and continue' : 'Sign in'}</button>
-          </form>
-        </> : null}
-        {error ? <p role="alert" style={{ color: '#f87171', fontSize: 12, marginTop: 16 }}>{error}</p> : null}
-        {notice ? <p role="status" style={{ color: '#4ade80', fontSize: 12, marginTop: 16 }}>{notice}</p> : null}
-        <p style={{ color: '#71829a', fontSize: 11, lineHeight: 1.5, marginTop: 22 }}>Sessions are process-local and expire automatically. Keep remote access behind a VPN or authenticated reverse proxy.</p>
+            {error ? <p className="wa-auth-message error" role="alert">{error}</p> : null}
+            {notice ? <p className="wa-auth-message success" role="status">{notice}</p> : null}
+          </div>
+          <div className="wa-auth-panel-footer"><span>© NetCore Technologies</span><span>Sessions expire automatically</span></div>
+        </section>
       </div>
+      <div className="wa-auth-footer"><span>WIFI ANALYZER PRO</span><span>Use a VPN or authenticated reverse proxy for remote access.</span><span>Secure local session</span></div>
     </div>
   );
 }
