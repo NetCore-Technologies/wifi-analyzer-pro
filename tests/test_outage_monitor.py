@@ -77,7 +77,10 @@ class BackgroundOutageMonitorTests(unittest.TestCase):
 
     def test_probe_parser_reports_unreachable_without_fabricating_latency(self):
         output = b"2 packets transmitted, 0 received, 100% packet loss\n"
-        with patch("wifi_analyzer_backend.outage_monitor.subprocess.run") as run:
+        with patch("wifi_analyzer_backend.outage_monitor.subprocess.run") as run, patch(
+            "wifi_analyzer_backend.outage_monitor.socket.create_connection",
+            side_effect=OSError("TCP probe unavailable"),
+        ):
             run.return_value = subprocess.CompletedProcess(["ping"], 1, stdout=output)
             result = BackgroundOutageMonitor.probe_internet("1.1.1.1", system="linux")
         self.assertEqual(result["internet_probe_status"], "unreachable")
