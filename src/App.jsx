@@ -275,7 +275,6 @@ function Toast({ toasts, dismiss }) {
 
 function DashboardPanel({ networks: netsProp, devices: devsProp, diag, alertsProp = [], isLive = false, onNavigate, onScan, lastUpdated }) {
   const [activeBand, setActiveBand] = useState("all");
-  const nets = Array.isArray(netsProp) ? netsProp : NETWORKS;
   const devs = Array.isArray(devsProp) ? devsProp : DEVICES;
   const liveNets = Array.isArray(netsProp) ? netsProp : [];
   const onlineCount = devs.filter(device => device.online === true).length;
