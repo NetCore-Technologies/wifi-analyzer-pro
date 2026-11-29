@@ -40,6 +40,7 @@ import WirelessAssurancePanel from "./components/WirelessAssurancePanel.jsx";
 import RogueAPPanel from "./components/wifi/RogueAPPanel.jsx";
 import BandSteeringPanel from "./components/wifi/BandSteeringPanel.jsx";
 import ClientExperienceWorkspace from "./components/ClientExperienceWorkspace.jsx";
+import WirelessScanDiffPanel from "./components/WirelessScanDiffPanel.jsx";
 
 const API_BASE = `${window.location.protocol}//${window.location.hostname}:199`;
 
@@ -992,6 +993,7 @@ const NAV=[
   {g:"ANALYSIS", items:[
     {id:"dashboard",label:"Dashboard",     Icon:LayoutDashboard},
     {id:"wireless", label:"Wireless",      Icon:Wifi},
+    {id:"scanCompare",label:"Scan Comparison",Icon:ScanLine},
     {id:"signal",   label:"Signal",        Icon:Activity},
     {id:"phy",      label:"PHY Info",      Icon:Radio},
     {id:"interface",label:"Interfaces",    Icon:Layers},
@@ -1414,7 +1416,8 @@ export default function App() {
     accountSecurity:<AccountSecurityPanel/>,
     webhookDelivery:<WebhookDeliveryPanel/>,
     billing:      <BillingPanel/>,
-    dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode} onNavigate={switchTab} onScan={scan} lastUpdated={lastUpdated}/>,
+    dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode} onNavigate={switchTab} onScan={scan} lastUpdated={lastUpdated}/>,    scanCompare: <WirelessScanDiffPanel networks={liveMode && !liveError ? networks : []} source={liveMode && !liveError ? "live" : "unavailable"} interfaceName={liveSystem?.wifi_interface || ""} capturedAt={lastUpdated} onScan={scan} storageScope={identity?.username || "local"}/>,
+
     wireless:    <div className="wa-wireless-workspace"><WirelessPanel networks={networks} isLive={liveMode}/><section className="wa-band-steering-surface"><div className="wa-band-steering-heading"><div><span>RADIO PRESENCE</span><h2>Same-SSID multi-band analysis</h2><p>See where a visible SSID is advertised across 2.4, 5 and 6 GHz.</p></div><span className="wa-band-steering-pill">OBSERVATION ONLY</span></div><BandSteeringPanel networks={liveMode && !liveError ? networks : []}/></section></div>,
     signal:      <SignalPanel rssiData={rssiData}/>,
     speed:       <SpeedPanel speedData={speedData} lastTest={lastSpeedTest} onTestComplete={recordSpeedTest}/>,
@@ -1447,6 +1450,7 @@ export default function App() {
   const pageDescriptions={
     dashboard:"A live operational picture of nearby wireless networks, connected devices and network health.",
     wireless:"Discover nearby access points and inspect channel, security, signal and radio metadata.",
+    scanCompare:"Capture a local RF baseline and compare later live scans for BSSID, channel, security and signal changes.",
     signal:"Review measured RF signal quality over time, using real scan observations only.",
     phy:"Inspect physical-layer capabilities and radio telemetry reported by your adapter.",
     interface:"Monitor link counters and measured traffic rates for the active network interface.",

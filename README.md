@@ -18,6 +18,8 @@ Professional, local-first Wi-Fi visibility and network diagnostics for engineers
 
 ## What it does
 
+The wireless workspace also includes a saved **Scan Comparison** baseline. Capture one live scan in the browser, compare a later scan by BSSID, review new/not-observed radios and channel/security changes, and export a JSON or CSV diff. Baselines stay in local browser storage for the signed-in username; missing BSSIDs are not interpreted as proof of an offline or malicious AP. See [Wireless scan comparison](docs/WIRELESS_SCAN_COMPARISON.md).
+
 WiFi Analyzer Pro brings wireless observations and practical network diagnostics into one dashboard. It uses the operating system's Wi-Fi utilities and local network interfaces; the available details depend on the adapter, driver, operating system and permissions.
 
 - Discover nearby access points and inspect SSID, BSSID, band, channel, signal and advertised security.
