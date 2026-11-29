@@ -1418,7 +1418,8 @@ export default function App() {
     accountSecurity:<AccountSecurityPanel/>,
     webhookDelivery:<WebhookDeliveryPanel/>,
     billing:      <BillingPanel/>,
-    dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode} onNavigate={switchTab} onScan={scan} lastUpdated={lastUpdated}/>,\n    scanCompare: <WirelessScanDiffPanel networks={liveMode && !liveError ? networks : []} source={liveMode && !liveError ? "live" : "unavailable"} interfaceName={liveSystem?.wifi_interface || ""} capturedAt={lastScanAt} onScan={scan} storageScope={identity?.username || "local"}/>,
+    dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode} onNavigate={switchTab} onScan={scan} lastUpdated={lastUpdated}/>,
+    scanCompare: <WirelessScanDiffPanel networks={liveMode && !liveError ? networks : []} source={liveMode && !liveError ? "live" : "unavailable"} interfaceName={liveSystem?.wifi_interface || ""} capturedAt={lastScanAt} onScan={scan} storageScope={identity?.username || "local"}/>,
 
     wireless:    <div className="wa-wireless-workspace"><WirelessPanel networks={networks} isLive={liveMode}/><section className="wa-band-steering-surface"><div className="wa-band-steering-heading"><div><span>RADIO PRESENCE</span><h2>Same-SSID multi-band analysis</h2><p>See where a visible SSID is advertised across 2.4, 5 and 6 GHz.</p></div><span className="wa-band-steering-pill">OBSERVATION ONLY</span></div><BandSteeringPanel networks={liveMode && !liveError ? networks : []}/></section></div>,
     signal:      <SignalPanel rssiData={rssiData}/>,

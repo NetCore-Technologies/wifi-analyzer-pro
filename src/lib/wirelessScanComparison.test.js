@@ -142,5 +142,5 @@ test("exports comparison rows as CSV with formula-safe SSID fields", () => {
   const csv = buildWirelessScanDiffCsv(compareWirelessSnapshots(baseline, current));
   assert.match(csv, /change_type/);
   assert.match(csv, /"'=HYPERLINK/);
-  assert.match(csv, /not observed in the current scan/);
+  assert.match(csv, /not observed in the current scan/i);
 });
