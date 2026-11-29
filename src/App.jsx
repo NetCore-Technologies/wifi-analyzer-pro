@@ -37,6 +37,9 @@ import SiteAlertRulesPanel from "./components/SiteAlertRulesPanel.jsx";
 import InteractiveFloorplanMapper from "./components/InteractiveFloorplanMapper.jsx";
 import ChannelRecommendPanel from "./components/wifi/ChannelRecommendPanel.jsx";
 import WirelessAssurancePanel from "./components/WirelessAssurancePanel.jsx";
+import RogueAPPanel from "./components/wifi/RogueAPPanel.jsx";
+import BandSteeringPanel from "./components/wifi/BandSteeringPanel.jsx";
+import ClientExperienceWorkspace from "./components/ClientExperienceWorkspace.jsx";
 
 const API_BASE = `${window.location.protocol}//${window.location.hostname}:199`;
 
@@ -997,12 +1000,14 @@ const NAV=[
     {id:"diagnostics",label:"Diagnostics", Icon:Globe},
     {id:"speed",      label:"Speed Test",  Icon:Zap},
     {id:"devices",    label:"Devices",     Icon:Smartphone},
+    {id:"clientExperience",label:"Client Experience",Icon:Activity},
     {id:"pcap",       label:"Packet Capture", Icon:FileSearch},
   ]},
   {g:"SYSTEM", items:[
     {id:"system",label:"System",           Icon:Monitor},
     {id:"router",label:"Router Support",   Icon:Server},
     {id:"agents",label:"Router Agents",    Icon:Shield},
+    {id:"trustedAps",label:"Trusted AP Baseline",Icon:Shield},
     {id:"webhookDelivery",label:"Webhook Delivery",Icon:Network},
     {id:"billing",label:"Plans & Licensing",Icon:CreditCard},
     {id:"teamAccess",label:"Team Access",   Icon:Users},
@@ -1410,13 +1415,15 @@ export default function App() {
     webhookDelivery:<WebhookDeliveryPanel/>,
     billing:      <BillingPanel/>,
     dashboard:   <DashboardPanel networks={networks} devices={devices} diag={liveDiag} alertsProp={observedAlerts} isLive={liveMode} onNavigate={switchTab} onScan={scan} lastUpdated={lastUpdated}/>,
-    wireless:    <WirelessPanel networks={networks} isLive={liveMode}/>,
+    wireless:    <div className="wa-wireless-workspace"><WirelessPanel networks={networks} isLive={liveMode}/><section className="wa-band-steering-surface"><div className="wa-band-steering-heading"><div><span>RADIO PRESENCE</span><h2>Same-SSID multi-band analysis</h2><p>See where a visible SSID is advertised across 2.4, 5 and 6 GHz.</p></div><span className="wa-band-steering-pill">OBSERVATION ONLY</span></div><BandSteeringPanel networks={liveMode && !liveError ? networks : []}/></section></div>,
     signal:      <SignalPanel rssiData={rssiData}/>,
     speed:       <SpeedPanel speedData={speedData} lastTest={lastSpeedTest} onTestComplete={recordSpeedTest}/>,
     devices:     <DevicesPanel devices={devices} isLive={liveMode}/>,
     history:     <TelemetryHistoryPanel/>,
     alerts:      <AlertsPanel alerts={observedAlerts}/>,
     assurance:   <WirelessAssurancePanel networks={networks} diagnostics={liveDiag} isLive={liveMode && !liveError} onScan={scan} lastUpdated={lastUpdated}/>,
+    trustedAps:  <div className="wa-trusted-ap-workspace"><div className="wa-trusted-ap-intro"><div><span>WIRELESS SECURITY CONTROL</span><h2>Trusted access point baseline</h2><p>Maintain an audited, site-scoped BSSID allowlist and review same-SSID radios that do not match the approved baseline.</p></div><span><Shield size={18}/> SITE-SCOPED</span></div><RogueAPPanel networks={liveMode && !liveError ? networks : []}/></div>,
+    clientExperience:<ClientExperienceWorkspace/>,
     system:      <SystemPanel sysInfo={liveSystem}/>,
     ai:          <AiPanel networks={networks} devices={devices} diag={liveDiag} sysInfo={liveSystem} isLive={liveMode}/>,
     phy:         <PhyTelemetryPanel data={livePhy} interfaceName={liveSystem?.wifi_interface}/>,
@@ -1457,6 +1464,8 @@ export default function App() {
     securityAudit:"Review security events and workspace access activity.",
     history:"Explore retained telemetry and measured network history.",
     assurance:"Run an explainable wireless audit from live scan measurements, advertised security and connectivity diagnostics.",
+    trustedAps:"Manage approved site access points and investigate BSSIDs that are not in the trusted baseline.",
+    clientExperience:"Evaluate client experience SLOs, compare reporting windows and analyse explicit roaming event transactions.",
     viz:"Map RF coverage, compare channel conditions and plan wireless improvements.",
     export:"Prepare reports and export available network observations.",
     alerts:"Review current network alerts and configure persistent monitoring policies.",
@@ -1485,7 +1494,7 @@ export default function App() {
   const primaryNav=[
     {id:"dashboard",label:"Overview",Icon:LayoutDashboard},
     {id:"wireless",label:"Wireless",Icon:Wifi},
-    {id:"signal",label:"Experience",Icon:Activity},
+    {id:"clientExperience",label:"Experience",Icon:Activity},
     {id:"devices",label:"Clients",Icon:Smartphone},
     {id:"viz",label:"RF analytics",Icon:BarChart2},
     {id:"fleet",label:"Sites & fleet",Icon:Map},
