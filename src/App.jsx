@@ -36,6 +36,7 @@ import { useAuth } from "./auth/AuthContext.jsx";
 import SiteAlertRulesPanel from "./components/SiteAlertRulesPanel.jsx";
 import InteractiveFloorplanMapper from "./components/InteractiveFloorplanMapper.jsx";
 import ChannelRecommendPanel from "./components/wifi/ChannelRecommendPanel.jsx";
+import WirelessAssurancePanel from "./components/WirelessAssurancePanel.jsx";
 
 const API_BASE = `${window.location.protocol}//${window.location.hostname}:199`;
 
@@ -1013,6 +1014,7 @@ const NAV=[
     {id:"viz",    label:"Visualisation",   Icon:BarChart2},
     {id:"export", label:"Export",          Icon:Download},
     {id:"alerts", label:"Alerts",          Icon:Bell},
+    {id:"assurance",label:"Wireless Assurance",Icon:Shield},
   ]},
   {g:"SMART", items:[
     {id:"ai",    label:"AI Features",      Icon:Bot},
@@ -1414,6 +1416,7 @@ export default function App() {
     devices:     <DevicesPanel devices={devices} isLive={liveMode}/>,
     history:     <TelemetryHistoryPanel/>,
     alerts:      <AlertsPanel alerts={observedAlerts}/>,
+    assurance:   <WirelessAssurancePanel networks={networks} diagnostics={liveDiag} isLive={liveMode && !liveError} onScan={scan} lastUpdated={lastUpdated}/>,
     system:      <SystemPanel sysInfo={liveSystem}/>,
     ai:          <AiPanel networks={networks} devices={devices} diag={liveDiag} sysInfo={liveSystem} isLive={liveMode}/>,
     phy:         <PhyTelemetryPanel data={livePhy} interfaceName={liveSystem?.wifi_interface}/>,
@@ -1453,6 +1456,7 @@ export default function App() {
     accountSecurity:"Protect your account with multi-factor authentication and session controls.",
     securityAudit:"Review security events and workspace access activity.",
     history:"Explore retained telemetry and measured network history.",
+    assurance:"Run an explainable wireless audit from live scan measurements, advertised security and connectivity diagnostics.",
     viz:"Map RF coverage, compare channel conditions and plan wireless improvements.",
     export:"Prepare reports and export available network observations.",
     alerts:"Review current network alerts and configure persistent monitoring policies.",
@@ -1485,6 +1489,7 @@ export default function App() {
     {id:"devices",label:"Clients",Icon:Smartphone},
     {id:"viz",label:"RF analytics",Icon:BarChart2},
     {id:"fleet",label:"Sites & fleet",Icon:Map},
+    {id:"assurance",label:"Assurance",Icon:Shield},
   ];
   const commandItems=[
     ...accessibleNavGroups.flatMap(group=>group.items.map(item=>({...item,group:group.g}))),
