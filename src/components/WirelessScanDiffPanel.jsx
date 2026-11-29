@@ -101,8 +101,8 @@ export default function WirelessScanDiffPanel({
   const liveReady = source === "live" && currentSnapshot !== null;
   const baselineReady = Boolean(baseline && Array.isArray(baseline.records) && baseline.records.length > 0);
   const interfaceMismatch = Boolean(
-    baselineReady && liveReady && baseline.interfaceName && interfaceName
-    && baseline.interfaceName !== interfaceName
+    baselineReady && liveReady && baseline.interfaceName !== interfaceName
+    && (baseline.interfaceName || interfaceName)
   );
 
   function captureBaseline() {

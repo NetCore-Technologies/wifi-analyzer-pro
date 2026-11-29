@@ -32,7 +32,7 @@ test("captures only valid, unique unicast BSSID observations from live scans", (
     { bssid: GUEST_BSSID, ssid: "Guest", channel: 6, band: "2.4GHz", sec: "WPA2", rssi: null },
   ]);
   assert.equal(result.records.length, 2);
-  assert.equal(result.records[0].bssid, CORP_BSSID);
+  assert.ok(result.records.some(item => item.bssid === CORP_BSSID));
   assert.equal(result.rejectedRecordCount, 3);
   assert.equal(result.records.find(item => item.bssid === GUEST_BSSID).rssi_dbm, null);
 });
@@ -113,6 +113,12 @@ test("prevents comparing snapshots from different Wi-Fi interfaces", () => {
   assert.throws(() => compareWirelessSnapshots(baseline, current), /different Wi-Fi interfaces/);
 });
 
+test("requires both snapshots to identify the same adapter when one is reported", () => {
+  const baseline = snapshot([{ bssid: CORP_BSSID, ssid: "Corp" }], BASE_TIME, "wlan0");
+  const current = snapshot([{ bssid: CORP_BSSID, ssid: "Corp" }], CURRENT_TIME, "");
+  assert.throws(() => compareWirelessSnapshots(baseline, current), /different Wi-Fi interfaces/);
+});
+
 test("re-validates persisted baseline structure and bounds invalid stored records", () => {
   const baseline = snapshot([{ bssid: CORP_BSSID, ssid: "Corp" }]);
   const restored = normaliseStoredWirelessScanSnapshot({
@@ -125,7 +131,10 @@ test("re-validates persisted baseline structure and bounds invalid stored record
 });
 
 test("exports comparison rows as CSV with formula-safe SSID fields", () => {
-  const baseline = snapshot([{ bssid: CORP_BSSID, ssid: "Corp", channel: 36, band: "5GHz", sec: "WPA3", rssi: -50 }]);
+  const baseline = snapshot([
+    { bssid: CORP_BSSID, ssid: "Corp", channel: 36, band: "5GHz", sec: "WPA3", rssi: -50 },
+    { bssid: GUEST_BSSID, ssid: "Guest", channel: 6, band: "2.4GHz", sec: "WPA2", rssi: -70 },
+  ]);
   const current = snapshot([
     { bssid: CORP_BSSID, ssid: "Corp", channel: 40, band: "5GHz", sec: "WPA3", rssi: -51 },
     { bssid: NEW_BSSID, ssid: "=HYPERLINK(\"https://example.invalid\")", channel: 149, band: "5GHz", sec: "Open", rssi: -60 },

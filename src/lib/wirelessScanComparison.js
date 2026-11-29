@@ -151,7 +151,7 @@ export function compareWirelessSnapshots(baselineInput, currentInput, {
   const current = normaliseStoredWirelessScanSnapshot(currentInput);
   const threshold = boundedNumber(signalShiftThresholdDb, 3, 30);
   if (threshold === null) throw new RangeError("Signal change threshold must be between 3 and 30 dB.");
-  if (baseline.interfaceName && current.interfaceName && baseline.interfaceName !== current.interfaceName) {
+  if (baseline.interfaceName !== current.interfaceName && (baseline.interfaceName || current.interfaceName)) {
     throw new RangeError("The baseline and current scan use different Wi-Fi interfaces. Capture a new baseline for the active interface.");
   }
 
@@ -209,6 +209,11 @@ export function compareWirelessSnapshots(baselineInput, currentInput, {
   changed.sort((first, second) => first.bssid.localeCompare(second.bssid));
   signalShifts.sort((first, second) => Math.abs(second.deltaDb) - Math.abs(first.deltaDb));
 
+  const changedBssids = new Set([
+    ...changed.map(item => item.bssid),
+    ...signalShifts.map(item => item.bssid),
+  ]);
+
   return {
     version: 1,
     baseline: { label: baseline.label, interfaceName: baseline.interfaceName, capturedAt: baseline.capturedAt, recordCount: baseline.recordCount },
@@ -219,7 +224,7 @@ export function compareWirelessSnapshots(baselineInput, currentInput, {
       changed: changed.length,
       signalShifts: signalShifts.length,
       securityDowngrades: changed.filter(item => item.securityDowngrade).length,
-      unchanged: [...currentMap.keys()].filter(key => baselineMap.has(key) && !changed.some(item => item.bssid === key)).length,
+      unchanged: [...currentMap.keys()].filter(key => baselineMap.has(key) && !changedBssids.has(key)).length,
     },
     added,
     notObserved,
