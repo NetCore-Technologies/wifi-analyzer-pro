@@ -18,6 +18,8 @@ Professional, local-first Wi-Fi visibility and network diagnostics for engineers
 
 ## What it does
 
+The wireless workspace also includes a saved **Scan Comparison** baseline. Capture one live scan in the browser, compare a later scan by BSSID, review new/not-observed radios and channel/security changes, and export a JSON or CSV diff. Baselines stay in local browser storage for the signed-in username; missing BSSIDs are not interpreted as proof of an offline or malicious AP. See [Wireless scan comparison](docs/WIRELESS_SCAN_COMPARISON.md).
+
 WiFi Analyzer Pro brings wireless observations and practical network diagnostics into one dashboard. It uses the operating system's Wi-Fi utilities and local network interfaces; the available details depend on the adapter, driver, operating system and permissions.
 
 - Discover nearby access points and inspect SSID, BSSID, band, channel, signal and advertised security.
@@ -85,6 +87,61 @@ The app can be explored with sample data. To run the backend in explicit demo mo
 ```bash
 WIFI_ANALYZER_DEMO=1 python3 wifi_analyzer_backend/server.py
 ```
+
+## Command-line interface
+
+The `wifi-analyzer` CLI is an authenticated client for the same local API used by the dashboard. It uses the installed Wi-Fi Analyzer Pro server and feature registry; it does not create synthetic observations or silently switch to demo measurements.
+
+Install the standard console command from a source checkout:
+
+```bash
+python -m pip install .
+wifi-analyzer --help
+```
+
+This registers the `wifi-analyzer` executable and installs the Python backend dependencies plus the feature catalogue. For a source checkout without installing the package, use:
+
+```bash
+python -m wifi_analyzer_backend.cli --help
+# Or use the repository launcher:
+sh ./wifi-analyzer --help
+```
+
+Start the server first using the source or packaged installation instructions above. On first run, create the local owner account and store a CLI session:
+
+```bash
+python -m wifi_analyzer_backend.cli setup
+python -m wifi_analyzer_backend.cli status
+```
+
+For an existing account, use `login`; the CLI prompts for the password (and an authenticator or recovery code when MFA is enabled). Session tokens are written to the per-user configuration directory with owner-only file permissions on POSIX systems. Use `logout` to revoke the current session.
+
+Common commands:
+
+```bash
+python -m wifi_analyzer_backend.cli scan
+python -m wifi_analyzer_backend.cli scan --format csv > scan.csv
+python -m wifi_analyzer_backend.cli devices
+python -m wifi_analyzer_backend.cli diagnostics --format json
+python -m wifi_analyzer_backend.cli speedtest
+python -m wifi_analyzer_backend.cli capabilities
+python -m wifi_analyzer_backend.cli adapters
+python -m wifi_analyzer_backend.cli sites
+python -m wifi_analyzer_backend.cli telemetry history --days 14
+python -m wifi_analyzer_backend.cli security verify
+python -m wifi_analyzer_backend.cli security events --limit 100
+python -m wifi_analyzer_backend.cli plugins
+python -m wifi_analyzer_backend.cli agents health
+python -m wifi_analyzer_backend.cli capture interfaces
+python -m wifi_analyzer_backend.cli inspect phy
+python -m wifi_analyzer_backend.cli tools list --query roaming
+python -m wifi_analyzer_backend.cli features run signal_quality --input signal.json
+python -m wifi_analyzer_backend.cli report --pretty --output report.json
+```
+
+The `tools` command is an alias for `features`. Additional operator commands expose only existing API operations: site inventory, aggregate telemetry, audit events and chain verification, plugin inventory, router-agent health/snapshots, capture interface/status inspection, and system/PHY/link inspection. Site scoping and account permissions remain enforced by the server. Plain HTTP is accepted only for loopback API URLs; remote endpoints must use HTTPS. Tables use the Signal Pulse coral accent in interactive terminals; pass `--no-color` or set `NO_COLOR` for plain output.
+
+Set `WIFI_ANALYZER_URL` when the local API is not at `http://127.0.0.1:199`. For automation, `WIFI_ANALYZER_TOKEN` supplies a bearer token without an interactive login; `WIFI_ANALYZER_TOKEN_FILE` changes the local session file location. Global options `--url`, `--token`, `--token-file` and `--timeout` are also available before the subcommand. Feature runs are authenticated and use the same server-side permissions, rate limits and subscription metering as the GUI.
 
 ## Docker deployment
 

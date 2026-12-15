@@ -47,6 +47,7 @@ if __package__:
     from .trusted_ap_store import TrustedAccessPointStore
     from .rf_survey_store import RfSurveyHistoryStore
     from .alert_rule_store import AlertRuleStore, METRICS as ALERT_METRICS, scan_observations, diagnostic_observations
+    from .outage_monitor import BackgroundOutageMonitor
     from .rf_change_approval_store import RfChangeApprovalStore
     from .regulatory_dataset_store import RegulatoryDatasetStore
     from .router_adapters.registry import list_manifests as router_adapter_manifests
@@ -94,6 +95,7 @@ else:  # Direct execution: python wifi_analyzer_backend/server.py
     from trusted_ap_store import TrustedAccessPointStore
     from rf_survey_store import RfSurveyHistoryStore
     from alert_rule_store import AlertRuleStore, METRICS as ALERT_METRICS, scan_observations, diagnostic_observations
+    from outage_monitor import BackgroundOutageMonitor
     from rf_change_approval_store import RfChangeApprovalStore
     from regulatory_dataset_store import RegulatoryDatasetStore
     from router_adapters.registry import list_manifests as router_adapter_manifests
@@ -168,6 +170,7 @@ ALERT_RULES = AlertRuleStore()
 REGULATORY_DATASETS = RegulatoryDatasetStore()
 RF_CHANGE_REQUESTS = RfChangeApprovalStore()
 LOCAL_SITE_ID = os.getenv("WIFI_ANALYZER_LOCAL_SITE_ID", "local")
+OUTAGE_MONITOR = None
 AGENT_HEALTH = RouterAgentHealthStore()
 REPORT_JOBS = RouterReportJobStore()
 AUDIT = SecurityAuditStore()
@@ -1315,10 +1318,11 @@ class Handler(BaseHTTPRequestHandler):
                 print("[TELEMETRY ERROR] Could not persist scan rollup")
         if not DEMO_MODE and not (OS == "Linux" and not interface) and networks:
             try:
-                alert_result = ALERT_RULES.evaluate(
-                    LOCAL_SITE_ID,
-                    scan_observations(networks),
-                    observed_at=datetime.fromtimestamp(sampled_at, timezone.utc).isoformat(),
+                observed_at = datetime.fromtimestamp(sampled_at, timezone.utc).isoformat()
+                alert_result = (
+                    OUTAGE_MONITOR.evaluate_observations(scan_observations(networks), observed_at=observed_at)
+                    if OUTAGE_MONITOR is not None
+                    else ALERT_RULES.evaluate(LOCAL_SITE_ID, scan_observations(networks), observed_at=observed_at)
                 )
                 if (
                     alert_result["created_event_ids"]
@@ -1356,7 +1360,11 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 print("[TELEMETRY ERROR] Could not persist diagnostic rollup")
             try:
-                alert_result = ALERT_RULES.evaluate(LOCAL_SITE_ID, diagnostic_observations(diagnostics))
+                alert_result = (
+                    OUTAGE_MONITOR.evaluate_observations(diagnostic_observations(diagnostics))
+                    if OUTAGE_MONITOR is not None
+                    else ALERT_RULES.evaluate(LOCAL_SITE_ID, diagnostic_observations(diagnostics))
+                )
                 if (
                     alert_result["created_event_ids"]
                     or alert_result["updated_event_ids"]
@@ -2072,9 +2080,14 @@ class Handler(BaseHTTPRequestHandler):
                          "minimum": value["minimum"], "maximum": value["maximum"]}
                         for key, value in ALERT_METRICS.items()
                     ],
-                    "notification_delivery": "not_configured",
+                    "notification_delivery": "configured" if (
+                        OUTAGE_MONITOR is not None and OUTAGE_MONITOR.status().get("providers")
+                    ) else "not_configured",
+                    "background_monitor": OUTAGE_MONITOR.status() if (
+                        OUTAGE_MONITOR is not None and site_id == LOCAL_SITE_ID
+                    ) else None,
                     "evaluation_enabled": site_id == LOCAL_SITE_ID,
-                    "evaluation_source": "local_host_scans_and_gateway_diagnostics" if site_id == LOCAL_SITE_ID else "not_connected",
+                    "evaluation_source": "continuous_local_gateway_and_internet_probes" if site_id == LOCAL_SITE_ID else "not_connected",
                 })
             elif path == "/api/sites/rf-surveys":
                 params = parse_qs(request_url.query, keep_blank_values=True, max_num_fields=3)
@@ -4499,6 +4512,22 @@ if __name__ == "__main__":
         print("[SECURITY] The local password gate protects API endpoints. Use a firewall and a VPN/authenticated reverse proxy for remote access.")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
+    outage_monitor = None
+    if not DEMO_MODE and os.getenv("WIFI_ANALYZER_OUTAGE_MONITOR_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}:
+        try:
+            monitor_interval = int(os.getenv("WIFI_ANALYZER_OUTAGE_MONITOR_INTERVAL_SECONDS", "30"))
+            outage_monitor = BackgroundOutageMonitor(
+                ALERT_RULES,
+                LOCAL_SITE_ID,
+                diagnostics_probe=get_diagnostics,
+                interval_seconds=monitor_interval,
+            )
+            OUTAGE_MONITOR = outage_monitor
+            outage_monitor.start()
+            print(f"[+] Background outage monitoring enabled ({monitor_interval}s interval)")
+        except (TypeError, ValueError) as error:
+            server.server_close()
+            raise SystemExit(f"Background outage monitor configuration is invalid: {error}") from error
     renewal_worker = None
     if LICENSES.configured():
         try:
@@ -4521,4 +4550,7 @@ if __name__ == "__main__":
     finally:
         if renewal_worker is not None:
             renewal_worker.stop()
+        if outage_monitor is not None:
+            outage_monitor.stop()
+        OUTAGE_MONITOR = None
         server.server_close()

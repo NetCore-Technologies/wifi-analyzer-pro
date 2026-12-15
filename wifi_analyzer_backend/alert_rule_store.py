@@ -40,6 +40,9 @@ METRICS = {
     "packet_loss_pct": {"unit": "%", "minimum": 0.0, "maximum": 100.0, "description": "Measured packet loss to the local default gateway"},
     "gateway_jitter_ms": {"unit": "ms", "minimum": 0.0, "maximum": 600_000.0, "description": "Measured mean absolute change between gateway ping samples"},
     "dns_resolution_ms": {"unit": "ms", "minimum": 0.0, "maximum": 600_000.0, "description": "Measured DNS resolution time when explicitly enabled"},
+    "internet_latency_ms": {"unit": "ms", "minimum": 0.0, "maximum": 600_000.0, "description": "Measured round-trip latency to the configured public Internet probe"},
+    "internet_packet_loss_pct": {"unit": "%", "minimum": 0.0, "maximum": 100.0, "description": "Measured packet loss to the configured public Internet probe"},
+    "internet_outage": {"unit": "outage", "minimum": 0.0, "maximum": 1.0, "description": "Public Internet probe unreachable (1 = outage, 0 = reachable)"},
 }
 OPERATORS = {"gt", "gte", "lt", "lte"}
 SEVERITIES = {"info", "warning", "critical"}
@@ -858,9 +861,14 @@ def diagnostic_observations(diagnostics: dict) -> dict:
         return {}
     measured = diagnostics.get("gateway_probe_status") == "measured"
     dns_measured = diagnostics.get("dns_resolution_status") == "resolved"
+    internet_measured = diagnostics.get("internet_probe_status") in {"reachable", "unreachable"}
+    internet_reachable = diagnostics.get("internet_probe_status") == "reachable"
     return {
         "gateway_latency_ms": diagnostics.get("latency_ms") if measured else None,
         "packet_loss_pct": diagnostics.get("packet_loss_pct") if measured else None,
         "gateway_jitter_ms": diagnostics.get("jitter_ms") if measured else None,
         "dns_resolution_ms": diagnostics.get("dns_resolution_ms") if dns_measured else None,
+        "internet_latency_ms": diagnostics.get("internet_latency_ms") if internet_reachable else None,
+        "internet_packet_loss_pct": diagnostics.get("internet_packet_loss_pct") if internet_measured else None,
+        "internet_outage": 0.0 if internet_reachable else (1.0 if internet_measured else None),
     }
